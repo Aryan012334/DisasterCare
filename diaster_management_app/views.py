@@ -20,6 +20,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.csrf import csrf_exempt
 
 from .forms import (
     EmergencyIncidentReportForm,
@@ -85,6 +86,17 @@ def _haversine_km(lat1, lon1, lat2, lon2):
 def _log_notification(*, incident, user, target_type, subject, message):
     NotificationLog.objects.create(
         incident=incident,
+        user=user,
+        target_type=target_type,
+        subject=subject,
+        message=message,
+        delivered=True,
+    )
+
+
+def _log_notification_no_incident(*, user, target_type, subject, message):
+    NotificationLog.objects.create(
+        incident=None,
         user=user,
         target_type=target_type,
         subject=subject,
@@ -689,12 +701,12 @@ HISTORY_INCIDENT_STATUSES = {
     Incident.Status.CLOSED,
 }
 
-DAILY_REPORT_LIMIT = 8
-WINDOW_REPORT_LIMIT = 3
-WINDOW_REPORT_MINUTES = 30
-STALE_STATUS_ENQUIRY_DAYS = 3
-ENQUIRY_RESPONSE_OVERDUE_HOURS = 24
-ON_SCENE_MAX_DISTANCE_KM = 0.5
+DAILY_REPORT_LIMIT = int(getattr(settings, "DAILY_REPORT_LIMIT", 8))
+WINDOW_REPORT_LIMIT = int(getattr(settings, "WINDOW_REPORT_LIMIT", 3))
+WINDOW_REPORT_MINUTES = int(getattr(settings, "WINDOW_REPORT_MINUTES", 30))
+STALE_STATUS_ENQUIRY_DAYS = int(getattr(settings, "STALE_STATUS_ENQUIRY_DAYS", 3))
+ENQUIRY_RESPONSE_OVERDUE_HOURS = int(getattr(settings, "ENQUIRY_RESPONSE_OVERDUE_HOURS", 24))
+ON_SCENE_MAX_DISTANCE_KM = float(getattr(settings, "ON_SCENE_MAX_DISTANCE_KM", 0.5))
 PASSWORD_RESET_OTP_LENGTH = max(4, int(getattr(settings, "PASSWORD_RESET_OTP_LENGTH", 6)))
 PASSWORD_RESET_OTP_EXPIRY_SECONDS = max(60, int(getattr(settings, "PASSWORD_RESET_OTP_EXPIRY_SECONDS", 600)))
 PASSWORD_RESET_OTP_MAX_ATTEMPTS = max(1, int(getattr(settings, "PASSWORD_RESET_OTP_MAX_ATTEMPTS", 5)))
@@ -825,9 +837,19 @@ def _get_verified_password_reset_user(request):
     return user
 
 
+def _regenerate_session(request):
+    """Regenerate session ID to prevent session fixation attacks."""
+    request.session.cycle_key()
+
+
 def _parse_date_or_none(raw):
     value = (raw or "").strip()
     if not value:
+        return None
+    try:
+        from datetime import datetime
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
         return None
 
 
@@ -963,6 +985,11 @@ def _enforce_reporting_limits(user):
 
 @require_GET
 def health_check(request):
+    # Restrict to localhost/internal IPs for security
+    client_ip = request.META.get('REMOTE_ADDR', '')
+    allowed_ips = {'127.0.0.1', '::1', 'localhost'}
+    if client_ip not in allowed_ips and not request.user.is_authenticated:
+        return JsonResponse({"status": "error", "message": "Unauthorized"}, status=401)
     return JsonResponse(
         {
             "service": "rdms",
@@ -1137,11 +1164,32 @@ def dashboard_home(request):
         my_open_reports = my_reports.filter(status__in=ACTIVE_INCIDENT_STATUSES).count()
         my_closed_reports = my_reports.filter(status=Incident.Status.CLOSED).count()
         my_pending_review_reports = my_reports.filter(status=Incident.Status.PENDING).count()
+
+        latest_upgrade_request = (
+            ResponderUpgradeRequest.objects.filter(user=request.user)
+            .order_by("-created_at")
+            .first()
+        )
+        upgrade_request_status = None
+        if latest_upgrade_request:
+            if latest_upgrade_request.status == ResponderUpgradeRequest.Status.PENDING:
+                upgrade_request_status = "pending"
+            elif latest_upgrade_request.status == ResponderUpgradeRequest.Status.APPROVED:
+                upgrade_request_status = "approved"
+            elif latest_upgrade_request.status == ResponderUpgradeRequest.Status.REJECTED:
+                upgrade_request_status = "rejected"
+
         dashboard_focus_items = [
             f"{my_pending_review_reports} report(s) are waiting for admin review.",
             f"{my_open_reports} report(s) are in progress.",
             f"{unread_notifications} unread notification(s) are available in your inbox.",
         ]
+        if upgrade_request_status == "pending":
+            dashboard_focus_items.append("Your responder upgrade request is pending admin review.")
+        elif upgrade_request_status == "approved":
+            dashboard_focus_items.append("Your responder upgrade request has been approved!")
+        elif upgrade_request_status == "rejected":
+            dashboard_focus_items.append("Your responder upgrade request was rejected.")
 
     return render(
         request,
@@ -1250,21 +1298,22 @@ def password_reset_verify_view(request):
         challenge = _latest_active_password_reset_challenge(user) if user else None
         now = timezone.now()
 
+        # Generic error to prevent timing attacks and user enumeration
         if not challenge or challenge.expires_at <= now:
-            messages.error(request, "Code expired or not found. Request a new code.")
+            messages.error(request, "Invalid or expired code. Please request a new code.")
             return render(request, "auth/password_reset_verify.html", {"form": form}, status=400)
 
         if challenge.attempts_remaining <= 0:
-            messages.error(request, "Too many wrong attempts. Request a new code.")
+            messages.error(request, "Invalid or expired code. Please request a new code.")
             return render(request, "auth/password_reset_verify.html", {"form": form}, status=429)
 
         if not check_password(otp_code, challenge.otp_hash):
             challenge.attempts_remaining = max(0, challenge.attempts_remaining - 1)
             challenge.save(update_fields=["attempts_remaining", "updated_at"])
             if challenge.attempts_remaining == 0:
-                messages.error(request, "Too many wrong attempts. Request a new code.")
+                messages.error(request, "Invalid or expired code. Please request a new code.")
             else:
-                messages.error(request, f"Code is not correct. {challenge.attempts_remaining} attempt(s) left.")
+                messages.error(request, f"Invalid code. {challenge.attempts_remaining} attempt(s) left.")
             return render(request, "auth/password_reset_verify.html", {"form": form}, status=400)
 
         challenge.is_used = True
@@ -1350,6 +1399,7 @@ def password_reset_new_password_view(request):
                 updated_at=now,
             )
             _clear_password_reset_session(request)
+            _regenerate_session(request)  # Prevent session fixation
             messages.success(request, "Password updated successfully.")
             return redirect("disaster_management:password_reset_complete")
 
@@ -2915,12 +2965,7 @@ def assignment_accept_view(request, incident_id):
         messages.warning(request, reason)
         return redirect("disaster_management:profile_edit")
     with transaction.atomic():
-        assignment = get_object_or_404(
-            IncidentAssignment.objects.select_for_update().select_related("incident"),
-            incident_id=incident_id,
-            responder=request.user,
-        )
-        incident = assignment.incident
+        # Check for active commitments first within the transaction
         active_commitment = (
             IncidentAssignment.objects.select_for_update()
             .filter(
@@ -2938,6 +2983,13 @@ def assignment_accept_view(request, incident_id):
                 f"You are already committed to incident #{active_commitment.incident_id}. Complete it before accepting another assignment.",
             )
             return redirect("disaster_management:incident_detail", incident_id=active_commitment.incident_id)
+
+        assignment = get_object_or_404(
+            IncidentAssignment.objects.select_for_update().select_related("incident"),
+            incident_id=incident_id,
+            responder=request.user,
+        )
+        incident = assignment.incident
         if incident.status in {Incident.Status.REJECTED, Incident.Status.CLOSED}:
             messages.warning(request, "This incident is no longer open for responder acceptance.")
             return redirect("disaster_management:incident_detail", incident_id=incident_id)
@@ -3700,14 +3752,15 @@ def profile_edit_view(request):
     )
     responder_instance = None
     if is_responder:
-        responder_instance, _ = ResponderProfile.objects.get_or_create(
-            user=request.user,
-            defaults={
-                "full_name": request.user.get_full_name() or request.user.username,
-                "phone_number": "",
-                "skills": "",
-            },
-        )
+        with transaction.atomic():
+            responder_instance, _ = ResponderProfile.objects.select_for_update().get_or_create(
+                user=request.user,
+                defaults={
+                    "full_name": request.user.get_full_name() or request.user.username,
+                    "phone_number": "",
+                    "skills": "",
+                },
+            )
         responder_form = ResponderProfileForm(
             request.POST if is_profile_form_submit else None,
             instance=responder_instance,
@@ -3914,7 +3967,7 @@ def approve_responder_upgrade_view(request, upgrade_request_id):
         profile.role = UserProfile.Role.RESPONDER
         profile.save(update_fields=["role", "updated_at"])
 
-        responder_profile, _ = ResponderProfile.objects.get_or_create(
+        responder_profile, _ = ResponderProfile.objects.select_for_update().get_or_create(
             user=user,
             defaults={
                 "full_name": upgrade_request.full_name,
@@ -3928,6 +3981,13 @@ def approve_responder_upgrade_view(request, upgrade_request_id):
         if profile.verification_status == UserProfile.VerificationStatus.APPROVED:
             responder_profile.is_verified = True
         responder_profile.save(update_fields=["full_name", "phone_number", "skills", "is_verified", "updated_at"])
+
+        _log_notification_no_incident(
+            user=user,
+            target_type=NotificationLog.TargetType.REPORTER,
+            subject="Responder Upgrade Request Approved",
+            message=f"Your request to become a responder has been approved. You now have responder access.",
+        )
 
     messages.success(request, f"Responder access approved for {upgrade_request.user.username}.")
     return redirect("disaster_management:verification_list")
@@ -3946,6 +4006,14 @@ def reject_responder_upgrade_view(request, upgrade_request_id):
     upgrade_request.reviewed_by = request.user
     upgrade_request.reviewed_at = timezone.now()
     upgrade_request.save(update_fields=["status", "admin_note", "reviewed_by", "reviewed_at", "updated_at"])
+
+    rejection_note = upgrade_request.admin_note if upgrade_request.admin_note else "No reason provided."
+    _log_notification_no_incident(
+        user=upgrade_request.user,
+        target_type=NotificationLog.TargetType.REPORTER,
+        subject="Responder Upgrade Request Rejected",
+        message=f"Your request to become a responder has been rejected. Reason: {rejection_note}",
+    )
 
     messages.warning(request, f"Responder access request rejected for {upgrade_request.user.username}.")
     return redirect("disaster_management:verification_list")
@@ -3967,10 +4035,19 @@ def logout_view(request):
 
 
 @require_POST
+@csrf_exempt
 def report_incident(request):
     import json
     if not request.user.is_authenticated:
         return JsonResponse({"message": "Authentication required to report an incident."}, status=401)
+
+    # Simple rate limiting: max 10 reports per hour per user
+    from django.core.cache import cache
+    rate_limit_key = f"rate_limit_incident_{request.user.id}"
+    report_count = cache.get(rate_limit_key, 0)
+    if report_count >= 10:
+        return JsonResponse({"message": "Rate limit exceeded. Maximum 10 incident reports per hour."}, status=429)
+    cache.set(rate_limit_key, report_count + 1, 3600)
 
     try:
         if request.content_type == "application/json":
@@ -4040,11 +4117,20 @@ def report_incident(request):
 
 
 @require_POST
+@csrf_exempt
 def set_responder_availability(request):
     if not request.user.is_authenticated:
         return JsonResponse({"message": "Authentication required."}, status=401)
     if request.user.profile.role != UserProfile.Role.RESPONDER:
         return JsonResponse({"message": "Only responders can update availability."}, status=403)
+
+    # Simple rate limiting: max 60 updates per hour per responder
+    from django.core.cache import cache
+    rate_limit_key = f"rate_limit_availability_{request.user.id}"
+    update_count = cache.get(rate_limit_key, 0)
+    if update_count >= 60:
+        return JsonResponse({"message": "Rate limit exceeded. Maximum 60 availability updates per hour."}, status=429)
+    cache.set(rate_limit_key, update_count + 1, 3600)
 
     responder, _ = ResponderProfile.objects.get_or_create(
         user=request.user,

@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.validators import MinValueValidator
 from django.db.models.signals import post_save
 from django.db import models
 from django.dispatch import receiver
@@ -200,8 +201,8 @@ class Shelter(models.Model):
     district = models.ForeignKey(IndianDistrict, on_delete=models.SET_NULL, null=True, blank=True, related_name="shelters")
     latitude = models.DecimalField(max_digits=9, decimal_places=6)
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
-    capacity = models.PositiveIntegerField(default=0)
-    current_occupancy = models.PositiveIntegerField(default=0)
+    capacity = models.PositiveIntegerField(default=0, validators=[MinValueValidator(0)])
+    current_occupancy = models.PositiveIntegerField(default=0, validators=[MinValueValidator(0)])
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.STANDBY)
     has_food = models.BooleanField(default=False)
     has_water = models.BooleanField(default=False)
@@ -294,9 +295,9 @@ class ReliefResource(models.Model):
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     unit = models.CharField(max_length=20, choices=Unit.choices, default=Unit.UNITS)
-    quantity_available = models.PositiveIntegerField(default=0)
-    quantity_reserved = models.PositiveIntegerField(default=0)
-    minimum_stock = models.PositiveIntegerField(default=0, help_text="Alert when stock falls below this")
+    quantity_available = models.PositiveIntegerField(default=0, validators=[MinValueValidator(0)])
+    quantity_reserved = models.PositiveIntegerField(default=0, validators=[MinValueValidator(0)])
+    minimum_stock = models.PositiveIntegerField(default=0, help_text="Alert when stock falls below this", validators=[MinValueValidator(0)])
     state = models.ForeignKey(IndianState, on_delete=models.SET_NULL, null=True, blank=True, related_name="resources")
     district = models.ForeignKey(IndianDistrict, on_delete=models.SET_NULL, null=True, blank=True, related_name="resources")
     location_name = models.CharField(max_length=255, blank=True)
@@ -355,7 +356,7 @@ class ResourceRequest(models.Model):
 
 
 class TimeStampedModel(models.Model):
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -409,6 +410,7 @@ class Incident(TimeStampedModel):
         null=True,
         blank=True,
         related_name="reported_incidents",
+        db_index=True,
     )
     title = models.CharField(max_length=255)
     report_mode = models.CharField(max_length=20, choices=ReportMode.choices, default=ReportMode.NORMAL)
@@ -423,12 +425,12 @@ class Incident(TimeStampedModel):
         "IndianDistrict", on_delete=models.SET_NULL, null=True, blank=True, related_name="incidents"
     )
     occurred_at = models.DateTimeField(null=True, blank=True)
-    people_affected = models.PositiveIntegerField(default=0)
+    people_affected = models.PositiveIntegerField(default=0, validators=[MinValueValidator(0)])
     contact_phone = models.CharField(max_length=20, blank=True)
-    affected_radius_km = models.FloatField(default=1.0)
-    latitude = models.DecimalField(max_digits=9, decimal_places=6)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    affected_radius_km = models.FloatField(default=1.0, validators=[MinValueValidator(0.0)])
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, db_index=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, db_index=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
     ai_confidence = models.FloatField(default=0.0)
     ai_risk_score = models.FloatField(default=0.0)
     ai_consequence_summary = models.TextField(blank=True)
@@ -451,6 +453,22 @@ class Incident(TimeStampedModel):
     dispatched_at = models.DateTimeField(null=True, blank=True)
     first_response_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['status']),
+            models.Index(fields=['latitude', 'longitude']),
+            models.Index(fields=['reporter']),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        # Prevent circular duplicate references
+        if self.duplicate_of:
+            if self.duplicate_of.duplicate_of == self:
+                raise ValidationError("Circular duplicate reference detected.")
+            if self.duplicate_of == self:
+                raise ValidationError("An incident cannot be a duplicate of itself.")
 
     def __str__(self):
         return f"{self.title} ({self.status})"
@@ -721,7 +739,7 @@ class NotificationLog(TimeStampedModel):
         RESPONDER = "responder", "Responder"
         ADMIN = "admin", "Admin"
 
-    incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name="notification_logs")
+    incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name="notification_logs", null=True, blank=True)
     user = models.ForeignKey(get_user_model(), on_delete=models.CASCADE, related_name="notification_logs")
     channel = models.CharField(max_length=20, choices=Channel.choices, default=Channel.IN_APP)
     target_type = models.CharField(max_length=20, choices=TargetType.choices)

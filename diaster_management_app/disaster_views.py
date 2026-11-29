@@ -17,6 +17,7 @@ from .models import (
     IndianDistrict, IndianState, MitigationTask, ReliefResource,
     ResourceCategory, ResourceRequest, Shelter, UserProfile,
 )
+from django.db.models import F
 
 
 # ---------------------------------------------------------------------------
@@ -112,11 +113,11 @@ def india_map_data_view(request):
             for r in risk_qs
         ],
         "shelters": [
-            {**s, "latitude": float(s["latitude"]), "longitude": float(s["longitude"])}
+            {"id": s["id"], "name": s["name"], "status": s["status"], "latitude": float(s["latitude"]), "longitude": float(s["longitude"]), "capacity": s["capacity"], "current_occupancy": s["current_occupancy"]}
             for s in shelter_qs
         ],
         "warnings": [
-            {**w, "issued_at": w["issued_at"].isoformat() if w["issued_at"] else None}
+            {"id": w["id"], "title": w["title"], "disaster_type": w["disaster_type"], "severity": w["severity"], "issued_at": w["issued_at"].isoformat() if w["issued_at"] else None}
             for w in warning_qs
         ],
     })
@@ -787,12 +788,18 @@ def resource_request_action_view(request, req_id):
                 messages.error(request, "Can only dispatch approved requests.")
                 return redirect("disaster_management:resource_requests")
             resource = req.resource
-            if resource.quantity_available < req.quantity_approved:
-                messages.error(request, "Insufficient stock to dispatch.")
+            # Use F() for atomic update to prevent race conditions
+            updated = ReliefResource.objects.filter(
+                id=resource.id,
+                quantity_available__gte=req.quantity_approved
+            ).update(
+                quantity_available=F('quantity_available') - req.quantity_approved,
+                quantity_reserved=F('quantity_reserved') - req.quantity_requested,
+                updated_at=timezone.now()
+            )
+            if updated == 0:
+                messages.error(request, "Insufficient stock to dispatch (concurrent update).")
                 return redirect("disaster_management:resource_requests")
-            resource.quantity_available -= req.quantity_approved
-            resource.quantity_reserved = max(0, resource.quantity_reserved - req.quantity_requested)
-            resource.save(update_fields=["quantity_available", "quantity_reserved", "updated_at"])
             req.status = ResourceRequest.Status.DISPATCHED
             req.dispatched_at = timezone.now()
             req.save()

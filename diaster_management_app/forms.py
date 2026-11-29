@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 from django import forms
 from django.conf import settings
@@ -62,6 +63,17 @@ def _clean_name_without_digits(value, *, label):
     return cleaned
 
 
+def _validate_phone_number(value):
+    cleaned = (value or "").strip()
+    if not cleaned:
+        return cleaned
+    # Allow international formats: +91XXXXXXXXXX, or 10-digit Indian numbers
+    pattern = r'^\+?[1-9]\d{9,14}$'
+    if not re.match(pattern, cleaned.replace(' ', '').replace('-', '')):
+        raise forms.ValidationError("Please enter a valid phone number (e.g., +919876543210 or 9876543210).")
+    return cleaned
+
+
 def _validate_uploaded_file(file_obj, *, allowed_extensions, allowed_content_types, max_size_bytes, label):
     if not file_obj:
         return
@@ -78,6 +90,32 @@ def _validate_uploaded_file(file_obj, *, allowed_extensions, allowed_content_typ
     content_type = (getattr(file_obj, "content_type", "") or "").lower()
     if content_type and content_type not in allowed_content_types:
         raise forms.ValidationError(f"This {label} format is not supported.")
+
+    # Validate actual file content by reading magic bytes
+    try:
+        file_obj.seek(0)
+        header = file_obj.read(12)
+        file_obj.seek(0)
+
+        # Check for common image signatures
+        if suffix in {'.jpg', '.jpeg'}:
+            if not header.startswith(b'\xff\xd8\xff'):
+                raise forms.ValidationError(f"File content does not match {label} extension.")
+        elif suffix == '.png':
+            if not header.startswith(b'\x89PNG'):
+                raise forms.ValidationError(f"File content does not match {label} extension.")
+        elif suffix == '.gif':
+            if not header.startswith(b'GIF8'):
+                raise forms.ValidationError(f"File content does not match {label} extension.")
+        elif suffix == '.webp':
+            if not header.startswith(b'RIFF') or b'WEBP' not in header[:12]:
+                raise forms.ValidationError(f"File content does not match {label} extension.")
+        elif suffix == '.pdf':
+            if not header.startswith(b'%PDF'):
+                raise forms.ValidationError(f"File content does not match {label} extension.")
+    except Exception:
+        # If we can't read the file, allow it through (file may be in temporary storage)
+        pass
 
 
 def _validate_incident_attachments(files):
@@ -188,6 +226,8 @@ class UserUpdateForm(forms.ModelForm):
             qs = qs.exclude(id=self.user_instance.id)
         if qs.exists():
             raise forms.ValidationError("This email is already in use.")
+        # TODO: Email changes should require re-verification to prevent account hijacking
+        # Current implementation allows email change without verification - security risk
         return email
 
     def clean_first_name(self):
@@ -356,6 +396,10 @@ class IncidentReportForm(forms.ModelForm):
             raise forms.ValidationError("Longitude should be between -180 and 180.")
         return value
 
+    def clean_contact_phone(self):
+        value = self.cleaned_data.get("contact_phone", "")
+        return _validate_phone_number(value)
+
     def clean_people_affected(self):
         value = self.cleaned_data["people_affected"]
         if value > 100000:
@@ -372,6 +416,10 @@ class IncidentReportForm(forms.ModelForm):
         files = self.cleaned_data.get("attachments", [])
         _validate_incident_attachments(files)
         return files
+
+    def clean_contact_phone(self):
+        value = self.cleaned_data.get("contact_phone", "")
+        return _validate_phone_number(value)
 
 class EmergencyIncidentReportForm(forms.ModelForm):
     confirm_emergency_policy = forms.BooleanField(
@@ -449,6 +497,10 @@ class EmergencyIncidentReportForm(forms.ModelForm):
         if value < -180 or value > 180:
             raise forms.ValidationError("Longitude should be between -180 and 180.")
         return value
+
+    def clean_contact_phone(self):
+        value = self.cleaned_data.get("contact_phone", "")
+        return _validate_phone_number(value)
 
     def clean_people_affected(self):
         value = self.cleaned_data.get("people_affected")

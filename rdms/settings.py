@@ -56,7 +56,7 @@ def env_list(name, default=""):
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env_bool('DJANGO_DEBUG', default=True)
+DEBUG = env_bool('DJANGO_DEBUG', default=False)
 
 if not SECRET_KEY:
     if DEBUG:
@@ -137,6 +137,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {
+            'min_length': 8,
+        }
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
@@ -202,9 +205,10 @@ if (
 SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT', default=not DEBUG)
 SESSION_COOKIE_SECURE = env_bool('DJANGO_SESSION_COOKIE_SECURE', default=not DEBUG)
 CSRF_COOKIE_SECURE = env_bool('DJANGO_CSRF_COOKIE_SECURE', default=not DEBUG)
+SESSION_COOKIE_NAME = 'disastercare_sessionid'
 SECURE_HSTS_SECONDS = int(os.getenv('DJANGO_SECURE_HSTS_SECONDS', '31536000' if not DEBUG else '0'))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool('DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', default=not DEBUG)
-SECURE_HSTS_PRELOAD = env_bool('DJANGO_SECURE_HSTS_PRELOAD', default=False)
+SECURE_HSTS_PRELOAD = env_bool('DJANGO_SECURE_HSTS_PRELOAD', default=not DEBUG)
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
@@ -213,5 +217,13 @@ SECURE_REFERRER_POLICY = 'same-origin'
 # Upload safeguards.
 FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv('DJANGO_FILE_UPLOAD_MAX_MEMORY_SIZE', str(10 * 1024 * 1024)))
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv('DJANGO_DATA_UPLOAD_MAX_MEMORY_SIZE', str(30 * 1024 * 1024)))
+
+# Additional configurable limits from views
+DAILY_REPORT_LIMIT = int(os.getenv('DAILY_REPORT_LIMIT', '8'))
+WINDOW_REPORT_LIMIT = int(os.getenv('WINDOW_REPORT_LIMIT', '3'))
+WINDOW_REPORT_MINUTES = int(os.getenv('WINDOW_REPORT_MINUTES', '30'))
+STALE_STATUS_ENQUIRY_DAYS = int(os.getenv('STALE_STATUS_ENQUIRY_DAYS', '3'))
+ENQUIRY_RESPONSE_OVERDUE_HOURS = int(os.getenv('ENQUIRY_RESPONSE_OVERDUE_HOURS', '24'))
+ON_SCENE_MAX_DISTANCE_KM = float(os.getenv('ON_SCENE_MAX_DISTANCE_KM', '0.5'))
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

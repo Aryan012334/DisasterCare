@@ -144,13 +144,14 @@ def _import_warning(item, source_key, dry_run=False):
     if not title or not description:
         return False, True, None
 
-    # Duplicate detection: same title + source within last 7 days
+    # Duplicate detection: use hash of title + description + source for better idempotency
+    import hashlib
+    content_hash = hashlib.sha256(f"{title}{description}{source_key}".encode()).hexdigest()
     existing = EarlyWarning.objects.filter(
-        title=title,
         source=source_key,
         issued_at__gte=timezone.now() - timedelta(days=7),
     ).first()
-    if existing:
+    if existing and existing.description == description:
         return False, True, existing
 
     if dry_run:
