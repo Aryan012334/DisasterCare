@@ -3,28 +3,17 @@
 {% block title %}DisasterCare – National Dashboard{% endblock %}
 {% block extra_head %}
 <style>
-.stat-card { border: 1px solid rgba(255,255,255,0.08); transition: transform 0.2s; }
+.stat-card { border: 1px solid rgba(237, 227, 218, 0.12); transition: transform 0.3s cubic-bezier(.16, 1, .3, 1); }
 .stat-card:hover { transform: translateY(-2px); }
 .warning-bar { border-left: 4px solid; }
-.warning-extreme { border-color: #dc3545; }
-.warning-warning { border-color: #ffc107; }
-.warning-watch { border-color: #fd7e14; }
-.warning-advisory { border-color: #17a2b8; }
+.warning-extreme { border-color: #d9534f; }
+.warning-warning { border-color: #e0a83e; }
+.warning-watch { border-color: #C5794B; }
+.warning-advisory { border-color: #7ba7bc; }
 </style>
 {% endblock %}
 {% block header %}
-<div class="sidebar pe-4 pb-3">
-  <nav class="navbar bg-secondary navbar-dark">
-    <a href="{% url 'disaster_management:dashboard_home' %}" class="navbar-brand mx-4 mb-3">
-      <h3 class="text-primary"><i class="fa fa-shield-alt me-2"></i>DisasterCare</h3>
-    </a>
-    {% include "includes/sidebar_links.html" with active_menu="national_dashboard" %}
-  </nav>
-</div>
-<div class="content">
-  <nav class="navbar navbar-expand bg-secondary navbar-dark sticky-top px-4 py-0">
-    <div class="navbar-nav align-items-center ms-auto">{% include "includes/topbar_notifications.html" %}</div>
-  </nav>
+{% include "includes/dashboard_header.html" with active_menu="national_dashboard" %}
 {% endblock %}
 {% block content %}
 <div class="container-fluid pt-4 px-4">

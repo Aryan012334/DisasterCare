@@ -4,31 +4,15 @@
 {% block extra_head %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
-#india-map { height: 68vh; min-height: 480px; border-radius: 0.5rem; }
-.map-legend { background: rgba(30,40,55,0.95); border-radius: 0.5rem; padding: 0.75rem 1rem; font-size: 0.82rem; }
+#india-map { height: 68vh; min-height: 480px; border-radius: 4px; border: 1px solid rgba(237, 227, 218, 0.12); }
+.map-legend { background: rgba(31, 24, 21, 0.94); border: 1px solid rgba(237, 227, 218, 0.14); border-radius: 4px; padding: 0.75rem 1rem; font-size: 0.82rem; }
 .legend-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 6px; }
-.filter-bar { background: rgba(30,40,55,0.7); border-radius: 0.5rem; padding: 0.75rem 1rem; }
+.filter-bar { background: rgba(18, 17, 16, 0.78); border: 1px solid rgba(237, 227, 218, 0.12); border-radius: 4px; padding: 0.75rem 1rem; }
 </style>
 {% endblock %}
 
 {% block header %}
-<div class="sidebar pe-4 pb-3">
-  <nav class="navbar bg-secondary navbar-dark">
-    <a href="{% url 'disaster_management:dashboard_home' %}" class="navbar-brand mx-4 mb-3">
-      <h3 class="text-primary"><i class="fa fa-shield-alt me-2"></i>DisasterCare</h3>
-    </a>
-    {% include "includes/sidebar_links.html" with active_menu="india_map" %}
-  </nav>
-</div>
-<div class="content">
-  <nav class="navbar navbar-expand bg-secondary navbar-dark sticky-top px-4 py-0">
-    <a href="{% url 'disaster_management:dashboard_home' %}" class="navbar-brand d-flex d-lg-none me-4">
-      <h3 class="text-primary mb-0"><i class="fa fa-shield-alt"></i></h3>
-    </a>
-    <div class="navbar-nav align-items-center ms-auto">
-      {% include "includes/topbar_notifications.html" %}
-    </div>
-  </nav>
+{% include "includes/dashboard_header.html" with active_menu="india_map" %}
 {% endblock %}
 
 {% block content %}

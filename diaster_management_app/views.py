@@ -1364,6 +1364,45 @@ def password_reset_complete_view(request):
     return render(request, "auth/password_reset_complete.html")
 
 
+def landing_view(request):
+    if request.user.is_authenticated:
+        return redirect("disaster_management:dashboard_home")
+    if request.method == "POST":
+        return login_view(request)
+    return render(request, "landing.html")
+
+
+def about_view(request):
+    return render(request, "public/about.html", {"active_page": "about"})
+
+
+def contact_view(request):
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        email = request.POST.get("email", "").strip()
+        subject = request.POST.get("subject", "").strip()
+        message_text = request.POST.get("message", "").strip()
+        if not name or not email or not message_text:
+            messages.error(request, "Please fill in your name, email, and message.")
+            return render(
+                request,
+                "public/contact.html",
+                {
+                    "active_page": "contact",
+                    "form_data": {
+                        "name": name,
+                        "email": email,
+                        "subject": subject,
+                        "message": message_text,
+                    },
+                },
+                status=400,
+            )
+        messages.success(request, "Thank you. Your inquiry has been logged for the DisasterCare Command Desk.")
+        return redirect("disaster_management:contact")
+    return render(request, "public/contact.html", {"active_page": "contact", "form_data": {}})
+
+
 def login_view(request):
     if request.user.is_authenticated:
         return redirect("disaster_management:dashboard_home")

@@ -6,7 +6,9 @@ from . import disaster_views as dv
 app_name = "disaster_management"
 
 urlpatterns = [
-    path("", views.login_view, name="home"),
+    path("", views.landing_view, name="home"),
+    path("about/", views.about_view, name="about"),
+    path("contact/", views.contact_view, name="contact"),
     path("health/", views.health_check, name="health_check"),
     path("login/", views.login_view, name="login"),
     path("register/", views.register_view, name="register"),
