@@ -1,0 +1,77 @@
+{% extends "public/public_base.html" %}
+
+{% block title %}DisasterCare — Contact Us{% endblock %}
+
+{% block public_content %}
+<div class="mb-5">
+    <div class="dc-auth-eyebrow mb-2">02 / Communications &amp; Support</div>
+    <h1 class="text-uppercase mb-3" style="font-size: clamp(1.85rem, 3.6vw, 3rem); line-height: 1.15;">
+        Contact the National Command Desk.
+    </h1>
+    <p class="text-light mb-0" style="max-width: 700px; font-size: 1rem; line-height: 1.65;">
+        Reach out for agency onboarding, responder verification support, media inquiries, or technical coordination. For active life-threatening emergencies, always dial <strong>112</strong> or submit an immediate emergency report inside the portal.
+    </p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="dc-pub-card h-100">
+            <div class="dc-auth-eyebrow mb-1">Direct Message</div>
+            <h4 class="text-uppercase mb-4">Send an Inquiry</h4>
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="id_name" class="form-label">Full Name</label>
+                        <input type="text" class="form-control" id="id_name" name="name" placeholder="Your name" value="{{ form_data.name|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="id_email" class="form-label">Email Address</label>
+                        <input type="email" class="form-control" id="id_email" name="email" placeholder="name@example.com" value="{{ form_data.email|default:'' }}" required>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="id_subject" class="form-label">Subject / Department</label>
+                    <select class="form-select" id="id_subject" name="subject">
+                        <option value="General Inquiry" {% if form_data.subject == 'General Inquiry' %}selected{% endif %}>General Command Inquiry</option>
+                        <option value="Responder Verification" {% if form_data.subject == 'Responder Verification' %}selected{% endif %}>Responder Verification &amp; Onboarding</option>
+                        <option value="Agency Integration" {% if form_data.subject == 'Agency Integration' %}selected{% endif %}>State / District Agency Integration</option>
+                        <option value="Media & Press" {% if form_data.subject == 'Media & Press' %}selected{% endif %}>Media &amp; Press Relations</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label for="id_message" class="form-label">Message</label>
+                    <textarea class="form-control" id="id_message" name="message" rows="5" placeholder="Describe how our team can assist..." required>{{ form_data.message|default:'' }}</textarea>
+                </div>
+                <button type="submit" class="btn btn-primary px-4 py-2 text-uppercase">Submit Inquiry</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="dc-pub-card mb-4">
+            <div class="dc-auth-eyebrow mb-2">24&times;7 Helplines</div>
+            <h5 class="text-uppercase mb-3">Emergency Dispatch</h5>
+            <ul class="list-unstyled mb-3 small text-light" style="line-height: 1.9;">
+                <li><strong>National Emergency:</strong> 112</li>
+                <li><strong>NDMA Disaster Helpline:</strong> 1078</li>
+                <li><strong>Command Desk Email:</strong> <a href="mailto:command@disastercare.in">command@disastercare.in</a></li>
+                <li><strong>Operations HQ:</strong> New Delhi, India</li>
+            </ul>
+            <a href="{% url 'disaster_management:incident_report_emergency' %}" class="btn btn-outline-primary btn-sm text-uppercase">Report Live Emergency</a>
+        </div>
+
+        <div class="dc-pub-card">
+            <div class="dc-auth-eyebrow mb-2">Portal Access</div>
+            <h5 class="text-uppercase mb-3">Quick Links</h5>
+            <div class="d-grid gap-2">
+                <a href="{% url 'disaster_management:login' %}" class="btn btn-outline-light btn-sm text-uppercase">Sign In to Command</a>
+                <a href="{% url 'disaster_management:register_responder' %}" class="btn btn-outline-light btn-sm text-uppercase">Responder Registration</a>
+                <a href="{% url 'disaster_management:register_reporter' %}" class="btn btn-outline-light btn-sm text-uppercase">Reporter Registration</a>
+                <a href="{% url 'disaster_management:about' %}" class="btn btn-outline-secondary btn-sm text-uppercase">About DisasterCare</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

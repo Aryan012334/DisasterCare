@@ -1,0 +1,98 @@
+{% extends "public/public_base.html" %}
+
+{% block title %}DisasterCare — About Us{% endblock %}
+
+{% block public_content %}
+<div class="mb-5">
+    <div class="dc-auth-eyebrow mb-2">01 / Mission &amp; Architecture</div>
+    <h1 class="text-uppercase mb-3" style="font-size: clamp(1.85rem, 3.6vw, 3rem); line-height: 1.15;">
+        Built to coordinate rapid relief across every district in India.
+    </h1>
+    <p class="text-light mb-4" style="max-width: 740px; font-size: 1rem; line-height: 1.65;">
+        DisasterCare is an integrated emergency response, early warning, and disaster relief management platform. It bridges citizen incident reporting, AI-assisted severity triage, state-level weather and flood alerts, shelter capacity tracking, and verified field responder dispatch in one operational command grid.
+    </p>
+    <div class="d-flex flex-wrap gap-2">
+        {% if request.user.is_authenticated %}
+        <a href="{% url 'disaster_management:dashboard_home' %}" class="btn btn-primary px-4 py-2 text-uppercase">Open Dashboard</a>
+        {% else %}
+        <a href="{% url 'disaster_management:login' %}" class="btn btn-primary px-4 py-2 text-uppercase">Sign In to Command</a>
+        <a href="{% url 'disaster_management:register' %}" class="btn btn-outline-light px-4 py-2 text-uppercase">Create Account</a>
+        {% endif %}
+        <a href="{% url 'disaster_management:contact' %}" class="btn btn-outline-primary px-4 py-2 text-uppercase">Contact Command Desk</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-5">
+    <div class="col-sm-6 col-lg-3">
+        <div class="dc-cap-row">
+            <span class="dc-cap-num">01</span>
+            <span class="dc-cap-txt">AI-assisted incident<br>severity triage</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="dc-cap-row">
+            <span class="dc-cap-num">02</span>
+            <span class="dc-cap-txt">NDMA, IMD &amp; CWC<br>early warnings</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="dc-cap-row">
+            <span class="dc-cap-num">03</span>
+            <span class="dc-cap-txt">Live shelters &amp;<br>evacuation routes</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="dc-cap-row">
+            <span class="dc-cap-num">04</span>
+            <span class="dc-cap-txt">Verified responder<br>proximity dispatch</span>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-5">
+    <div class="col-md-4">
+        <div class="dc-pub-card h-100">
+            <div class="dc-auth-eyebrow mb-2">Role 01 / Citizens</div>
+            <h4 class="text-uppercase mb-2">Rapid Incident Reporting</h4>
+            <p class="text-muted small mb-0" style="line-height: 1.6;">
+                Reporters can submit geotagged emergency alerts with media evidence, track dispatch status updates, and subscribe to district-level early warning notifications.
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="dc-pub-card h-100">
+            <div class="dc-auth-eyebrow mb-2">Role 02 / Field Teams</div>
+            <h4 class="text-uppercase mb-2">Verified Responder Grid</h4>
+            <p class="text-muted small mb-0" style="line-height: 1.6;">
+                Approved responders share real-time availability and GPS coordinates, accept nearby priority assignments, update shelter occupancy, and submit damage assessments.
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="dc-pub-card h-100">
+            <div class="dc-auth-eyebrow mb-2">Role 03 / Command</div>
+            <h4 class="text-uppercase mb-2">National Oversight</h4>
+            <p class="text-muted small mb-0" style="line-height: 1.6;">
+                Administrators monitor national telemetry, approve responder credentials, issue district warnings, allocate relief supplies, and audit infrastructure resilience.
+            </p>
+        </div>
+    </div>
+</div>
+
+<div class="dc-pub-card" id="media-kit">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+            <div class="dc-auth-eyebrow mb-2">Press &amp; Institutional Partners</div>
+            <h4 class="text-uppercase mb-2">Official Standards &amp; Media Resources</h4>
+            <p class="text-muted small mb-0" style="line-height: 1.6;">
+                DisasterCare aligns warning classifications and emergency coordination terminology with national disaster frameworks including NDMA, IMD, and CWC. For press inquiries, institutional onboarding, or API integration details, contact our command desk.
+            </p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+            <a href="{% url 'disaster_management:contact' %}" class="btn btn-primary px-4 py-2 text-uppercase me-2 mb-2">Reach Command Desk</a>
+            <a href="{% url 'disaster_management:register_responder' %}" class="btn btn-outline-light px-4 py-2 text-uppercase mb-2">Join Responders</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
