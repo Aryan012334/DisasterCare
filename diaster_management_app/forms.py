@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from django import forms
@@ -18,6 +19,20 @@ from .models import (
 MAX_PROFILE_PHOTO_SIZE_BYTES = 3 * 1024 * 1024
 MAX_ATTACHMENT_SIZE_BYTES = 15 * 1024 * 1024
 PASSWORD_RESET_OTP_LENGTH = max(4, int(getattr(settings, "PASSWORD_RESET_OTP_LENGTH", 6)))
+USERNAME_MIN_LENGTH = 3
+USERNAME_MAX_LENGTH = 30
+PASSWORD_MIN_LENGTH = 8
+PASSWORD_MAX_LENGTH = 128
+RESERVED_USERNAMES = {
+    "admin",
+    "administrator",
+    "root",
+    "superuser",
+    "system",
+    "support",
+    "staff",
+    "disastercare",
+}
 
 PROFILE_PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 PROFILE_PHOTO_CONTENT_TYPES = {
@@ -60,6 +75,79 @@ def _clean_name_without_digits(value, *, label):
     if any(char.isdigit() for char in cleaned):
         raise forms.ValidationError(f"{label} cannot contain numbers.")
     return cleaned
+
+
+def _validate_registration_username(value):
+    username = (value or "").strip()
+    if not username:
+        raise forms.ValidationError("Username is required.")
+    if "@" in username:
+        raise forms.ValidationError("Username cannot contain the @ symbol.")
+    if any(ch.isspace() for ch in username):
+        raise forms.ValidationError("Username cannot contain spaces.")
+    if len(username) < USERNAME_MIN_LENGTH or len(username) > USERNAME_MAX_LENGTH:
+        raise forms.ValidationError(
+            f"Username must be between {USERNAME_MIN_LENGTH} and {USERNAME_MAX_LENGTH} characters."
+        )
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", username) or re.search(r"[._-]{2,}", username):
+        raise forms.ValidationError(
+            "Username may only use letters, numbers, '.', '_', or '-', start and end with a letter or number, and avoid consecutive symbols."
+        )
+    if username.lower() in RESERVED_USERNAMES:
+        raise forms.ValidationError("This username is reserved. Please choose another.")
+    if get_user_model().objects.filter(username__iexact=username).exists():
+        raise forms.ValidationError("This username is already taken.")
+    return username
+
+
+def _validate_registration_email(value):
+    email = (value or "").strip().lower()
+    if not email:
+        raise forms.ValidationError("Email is required.")
+    if len(email) > 254 or any(ch.isspace() for ch in email) or ".." in email:
+        raise forms.ValidationError("Enter a valid email address.")
+    if "@" not in email:
+        raise forms.ValidationError("Enter a valid email address.")
+    local_part, domain = email.split("@", 1)
+    if not local_part or len(local_part) > 64 or local_part.startswith(".") or local_part.endswith("."):
+        raise forms.ValidationError("Enter a valid email address.")
+    domain_labels = domain.split(".")
+    if len(domain_labels) < 2 or not re.fullmatch(r"[A-Za-z]{2,}", domain_labels[-1]):
+        raise forms.ValidationError("Enter an email address with a valid domain.")
+    for label in domain_labels:
+        if not label or label.startswith("-") or label.endswith("-") or not re.fullmatch(r"[A-Za-z0-9-]+", label):
+            raise forms.ValidationError("Enter an email address with a valid domain.")
+    if get_user_model().objects.filter(email__iexact=email).exists():
+        raise forms.ValidationError("This email is already registered.")
+    return email
+
+
+def _validate_registration_password(password, *, username="", email=""):
+    if not password:
+        raise forms.ValidationError("Password is required.")
+    if any(ch.isspace() for ch in password):
+        raise forms.ValidationError("Password cannot contain spaces.")
+    if len(password) < PASSWORD_MIN_LENGTH or len(password) > PASSWORD_MAX_LENGTH:
+        raise forms.ValidationError(
+            f"Password must be between {PASSWORD_MIN_LENGTH} and {PASSWORD_MAX_LENGTH} characters."
+        )
+    if not any(ch.isupper() for ch in password):
+        raise forms.ValidationError("Password must include at least one uppercase letter.")
+    if not any(ch.islower() for ch in password):
+        raise forms.ValidationError("Password must include at least one lowercase letter.")
+    if not any(ch.isdigit() for ch in password):
+        raise forms.ValidationError("Password must include at least one number.")
+    if not any(not ch.isalnum() for ch in password):
+        raise forms.ValidationError("Password must include at least one special character.")
+
+    lowered = password.lower()
+    normalized_username = (username or "").strip().lower()
+    if len(normalized_username) >= 3 and normalized_username in lowered:
+        raise forms.ValidationError("Password cannot contain your username.")
+    email_local = (email or "").strip().lower().split("@", 1)[0]
+    if len(email_local) >= 3 and email_local in lowered:
+        raise forms.ValidationError("Password cannot contain your email address.")
+    return password
 
 
 def _validate_uploaded_file(file_obj, *, allowed_extensions, allowed_content_types, max_size_bytes, label):
@@ -133,12 +221,17 @@ class UserRegistrationForm(UserCreationForm):
             raise forms.ValidationError("Last name is required.")
         return value
 
+    def clean_username(self):
+        return _validate_registration_username(self.cleaned_data.get("username"))
+
     def clean_email(self):
-        email = self.cleaned_data["email"].strip().lower()
-        user_model = get_user_model()
-        if user_model.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError("This email is already registered.")
-        return email
+        return _validate_registration_email(self.cleaned_data.get("email"))
+
+    def clean_password1(self):
+        password1 = self.cleaned_data.get("password1") or ""
+        username = self.cleaned_data.get("username") or self.data.get("username", "")
+        email = self.cleaned_data.get("email") or self.data.get("email", "")
+        return _validate_registration_password(password1, username=username, email=email)
 
     def clean_profile_photo(self):
         file_obj = self.cleaned_data.get("profile_photo")

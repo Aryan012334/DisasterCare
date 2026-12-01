@@ -14,11 +14,11 @@
 <form method="post">
     {% csrf_token %}
     <div class="form-floating mb-3">
-        <input type="email" class="form-control" id="floatingInput" name="email" placeholder="Email address" required>
-        <label for="floatingInput">Email address</label>
+        <input type="text" class="form-control" id="floatingInput" name="identifier" value="{{ identifier|default:'' }}" placeholder="Email or username" autocomplete="username" required>
+        <label for="floatingInput">Email or Username</label>
     </div>
     <div class="form-floating mb-4">
-        <input type="password" class="form-control" id="floatingPassword" name="password" placeholder="Password" required>
+        <input type="password" class="form-control" id="floatingPassword" name="password" placeholder="Password" autocomplete="current-password" required>
         <label for="floatingPassword">Password</label>
     </div>
     <div class="d-flex align-items-center justify-content-between mb-4">

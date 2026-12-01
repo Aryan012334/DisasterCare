@@ -2361,3 +2361,178 @@ class RegistrationApprovalFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, responder.username)
         self.assertNotContains(response, reporter.username)
+
+    def test_register_rejects_invalid_usernames(self):
+        invalid_usernames = [
+            ("ab", "between 3 and 30 characters"),
+            ("a" * 31, "between 3 and 30 characters"),
+            ("user@name", "cannot contain the @ symbol"),
+            ("bad name", "cannot contain spaces"),
+            ("_leading", "start and end with a letter or number"),
+            ("trailing.", "start and end with a letter or number"),
+            ("double__under", "avoid consecutive symbols"),
+            ("admin", "reserved"),
+        ]
+        for bad_username, expected_msg in invalid_usernames:
+            with self.subTest(username=bad_username):
+                response = self.client.post(
+                    reverse("disaster_management:register"),
+                    data=self._registration_payload(
+                        username=bad_username,
+                        email=f"valid_{abs(hash(bad_username))}@example.com",
+                        role=UserProfile.Role.REPORTER,
+                    ),
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertContains(response, expected_msg, status_code=400)
+
+    def test_register_rejects_duplicate_username_case_insensitive(self):
+        get_user_model().objects.create_user(
+            username="Taken_User",
+            email="taken_user@example.com",
+            password="TestPass12345!a",
+            is_active=True,
+        )
+        response = self.client.post(
+            reverse("disaster_management:register"),
+            data=self._registration_payload(
+                username="taken_user",
+                email="other_unique@example.com",
+                role=UserProfile.Role.REPORTER,
+            ),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, "This username is already taken.", status_code=400)
+
+    def test_register_rejects_invalid_email_domains_and_dots(self):
+        for bad_email in ["bad..mail@example.com", "user@domain", "user@-bad.com", "user@domain.c"]:
+            with self.subTest(email=bad_email):
+                response = self.client.post(
+                    reverse("disaster_management:register"),
+                    data=self._registration_payload(
+                        username="valid_mail_check",
+                        email=bad_email,
+                        role=UserProfile.Role.REPORTER,
+                    ),
+                )
+                self.assertEqual(response.status_code, 400)
+
+    def test_register_rejects_weak_passwords(self):
+        weak_passwords = [
+            ("Short1!", "between 8 and 128 characters"),
+            ("Has Space1!", "cannot contain spaces"),
+            ("nouppercase1!", "uppercase letter"),
+            ("NOLOWERCASE1!", "lowercase letter"),
+            ("NoNumberPass!", "at least one number"),
+            ("NoSymbol1234", "special character"),
+            ("Test_name123!", "cannot contain your username"),
+            ("UniqueMail123!", "cannot contain your email address"),
+        ]
+        for bad_pw, expected_msg in weak_passwords:
+            with self.subTest(password=bad_pw):
+                payload = self._registration_payload(
+                    username="test_name",
+                    email="uniquemail@example.com",
+                    role=UserProfile.Role.REPORTER,
+                )
+                payload["password1"] = bad_pw
+                payload["password2"] = bad_pw
+                response = self.client.post(reverse("disaster_management:register"), data=payload)
+                self.assertEqual(response.status_code, 400)
+                self.assertContains(response, expected_msg, status_code=400)
+
+    def test_register_accepts_valid_username_with_dots_hyphens_and_underscores(self):
+        response = self.client.post(
+            reverse("disaster_management:register"),
+            data=self._registration_payload(
+                username="john.doe-1_test",
+                email="John.Doe@example.com",
+                role=UserProfile.Role.REPORTER,
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        user = get_user_model().objects.get(username="john.doe-1_test")
+        self.assertEqual(user.email, "john.doe@example.com")
+
+
+class DualLoginMechanismTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.active_user = user_model.objects.create_user(
+            username="Field_Hero",
+            email="field.hero@example.com",
+            password="StrongPass123!a",
+            is_active=True,
+        )
+        self.active_user.profile.role = UserProfile.Role.REPORTER
+        self.active_user.profile.verification_status = UserProfile.VerificationStatus.APPROVED
+        self.active_user.profile.save(update_fields=["role", "verification_status", "updated_at"])
+
+        self.pending_responder = user_model.objects.create_user(
+            username="pending_resp_login",
+            email="pending_resp_login@example.com",
+            password="StrongPass123!a",
+            is_active=False,
+        )
+        self.pending_responder.profile.role = UserProfile.Role.RESPONDER
+        self.pending_responder.profile.verification_status = UserProfile.VerificationStatus.PENDING
+        self.pending_responder.profile.save(update_fields=["role", "verification_status", "updated_at"])
+
+        self.blocked_user = user_model.objects.create_user(
+            username="blocked_login_user",
+            email="blocked_login_user@example.com",
+            password="StrongPass123!a",
+            is_active=False,
+        )
+        self.blocked_user.profile.is_blocked = True
+        self.blocked_user.profile.save(update_fields=["is_blocked", "updated_at"])
+
+    def test_login_succeeds_with_email_case_insensitive(self):
+        response = self.client.post(
+            reverse("disaster_management:login"),
+            data={"identifier": "FIELD.HERO@example.com", "password": "StrongPass123!a"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("disaster_management:dashboard_home"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.active_user.id)
+
+    def test_login_succeeds_with_username_case_insensitive(self):
+        response = self.client.post(
+            reverse("disaster_management:login"),
+            data={"identifier": "field_hero", "password": "StrongPass123!a"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("disaster_management:dashboard_home"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.active_user.id)
+
+    def test_login_preserves_legacy_email_field_name(self):
+        response = self.client.post(
+            reverse("disaster_management:login"),
+            data={"email": "Field_Hero", "password": "StrongPass123!a"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.active_user.id)
+
+    def test_login_with_username_respects_pending_and_blocked_checks(self):
+        pending_resp = self.client.post(
+            reverse("disaster_management:login"),
+            data={"identifier": "pending_resp_login", "password": "StrongPass123!a"},
+        )
+        self.assertEqual(pending_resp.status_code, 403)
+        self.assertContains(pending_resp, "waiting for admin approval", status_code=403)
+
+        blocked_resp = self.client.post(
+            reverse("disaster_management:login"),
+            data={"identifier": "blocked_login_user", "password": "StrongPass123!a"},
+        )
+        self.assertEqual(blocked_resp.status_code, 403)
+        self.assertContains(blocked_resp, "blocked by admin review", status_code=403)
+
+    def test_login_wrong_password_returns_401_and_keeps_identifier(self):
+        response = self.client.post(
+            reverse("disaster_management:login"),
+            data={"identifier": "field_hero", "password": "WrongPassword1!"},
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertContains(response, "Email/username or password is not correct.", status_code=401)
+        self.assertContains(response, 'value="field_hero"', status_code=401)
