@@ -28,7 +28,7 @@
 
     // Sidebar Toggler
     $('.sidebar-toggler').click(function () {
-        $('.sidebar, .content').toggleClass("open");
+        $('.sidebar, .content, .dc-footer-wrap').toggleClass("open");
         return false;
     });
 
@@ -61,8 +61,8 @@
 
     // Chart Global Color & Initializations
     if (typeof Chart !== "undefined") {
-        Chart.defaults.color = "#6C7293";
-        Chart.defaults.borderColor = "#000000";
+        Chart.defaults.color = "rgba(237, 227, 218, 0.72)";
+        Chart.defaults.borderColor = "rgba(237, 227, 218, 0.10)";
 
         // Worldwide Sales Chart
         if ($("#worldwide-sales").length) {

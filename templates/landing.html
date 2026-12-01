@@ -1,0 +1,2132 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DisasterCare — National Emergency Command</title>
+<link href="{% static 'img/favicon.ico' %}" rel="icon">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62.5..125,300..700&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="{% static 'css/footer.css' %}" rel="stylesheet">
+<style>
+@font-face {
+    font-family: "Archivo Wide";
+    src: url("https://fonts.gstatic.com/s/archivo/v25/k3kQo8UDI-1M0wlSfdnoLg.woff2") format("woff2");
+    font-weight: 300 600;
+    font-stretch: 62% 125%;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Onest";
+    src: url("https://fonts.gstatic.com/s/onest/v11/gNMKW3F-SZuj7xmf-HY.woff2") format("woff2");
+    font-weight: 400 500;
+    font-display: swap;
+}
+
+:root {
+    --deep: #121110;
+    --dark: #1F1815;
+    --accent: #5D3827;
+    --soft: #C5794B;
+    --light: #EDE3DA;
+    --u: min(calc(100vw / 1440), calc(100vh / 810));
+    --s: calc(100vw / 1440);
+    --mb: 0px;
+    --ease-out: cubic-bezier(.16, 1, .3, 1);
+}
+
+*, *::before, *::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--deep);
+    color: var(--light);
+    font-family: "Onest", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+/* Stage */
+.stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--deep);
+}
+
+.plate,
+.cam {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    transform-origin: center;
+    pointer-events: none;
+    transition: opacity 0.65s var(--ease-out);
+}
+
+.plate-s2 {
+    opacity: 0;
+}
+
+.cam {
+    opacity: 0;
+    z-index: 1;
+    transition: none;
+}
+
+.stage.cam-on .cam {
+    opacity: 1;
+}
+
+.stage[data-state="1"] .plate-s2,
+.stage[data-state="2"] .plate-s2,
+.stage[data-state="3"] .plate-s2 {
+    opacity: 1;
+}
+
+.stage[data-state="2"] .plate-s2 {
+    opacity: 0.42;
+}
+
+.stage[data-state="3"] .plate-s2 {
+    opacity: 0.32;
+}
+
+.stage[data-state="4"] .plate-s2,
+.stage[data-state="4"] .plate-h1 {
+    opacity: 0.14;
+}
+
+.stage.pre .plate-h1 {
+    transform: scale(1.3);
+}
+
+.stage.pre .fg,
+.stage.pre .h1,
+.stage.pre header nav,
+.stage.pre header .menu-btn,
+.stage.pre .glyphs {
+    opacity: 0;
+}
+
+.shade {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(
+        to bottom,
+        rgba(18, 17, 16, .72) 0%,
+        rgba(18, 17, 16, .18) 22%,
+        rgba(18, 17, 16, 0) 40%,
+        rgba(18, 17, 16, 0) 75%,
+        rgba(18, 17, 16, .42) 100%
+    );
+}
+
+/* Foreground word + terrain mounds */
+.fg {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(810 * var(--s));
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+}
+
+.word {
+    position: absolute;
+    left: 50%;
+    top: calc(430 * var(--s));
+    transform: translateX(-50%);
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-stretch: 118%;
+    font-weight: 600;
+    font-size: calc(154 * var(--s));
+    line-height: 1;
+    letter-spacing: -0.025em;
+    color: var(--light);
+    white-space: nowrap;
+    user-select: none;
+    text-align: center;
+}
+
+.word > span {
+    display: inline-block;
+}
+
+.word i {
+    display: inline-block;
+    font-style: normal;
+}
+
+.mounds {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: calc(810 * var(--s) * 0.44 + var(--mb));
+    object-fit: fill;
+    pointer-events: none;
+}
+
+.mound-l {
+    clip-path: inset(0 50% 0 0);
+}
+
+.mound-r {
+    clip-path: inset(0 0 0 50%);
+}
+
+/* Header */
+header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(86 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 calc(30 * var(--u)) 0 calc(26 * var(--u));
+    z-index: 8;
+}
+
+.logo-link {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(12 * var(--u));
+}
+
+.logo-link svg {
+    width: max(40px, calc(52 * var(--u)));
+    height: auto;
+    display: block;
+}
+
+.nav-links {
+    position: absolute;
+    left: calc(436 * var(--u));
+    top: 50%;
+    transform: translateY(-50%);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: calc(64 * var(--u));
+}
+
+.nav-links li {
+    overflow: hidden;
+}
+
+.nav-links a {
+    display: inline-block;
+    padding: 6px 0;
+    line-height: 14px;
+    font-size: max(11px, calc(12.5 * var(--u)));
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    opacity: 0.92;
+    transition: opacity 0.3s ease, color 0.3s ease;
+}
+
+.nav-links a:hover {
+    opacity: 0.65;
+    color: var(--soft);
+}
+
+.menu-btn {
+    width: max(28px, calc(32 * var(--u)));
+    height: max(28px, calc(24 * var(--u)));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: max(6px, calc(9 * var(--u)));
+    background: none;
+    border: 0;
+    cursor: pointer;
+    padding: 0;
+}
+
+.menu-btn span {
+    display: block;
+    height: 1.5px;
+    width: 100%;
+    background: var(--light);
+    transition: transform 0.3s var(--ease-out), opacity 0.2s ease;
+}
+
+/* Left Glyph Column */
+.glyphs {
+    position: absolute;
+    left: calc(32 * var(--u));
+    top: calc(211 * var(--u));
+    display: flex;
+    flex-direction: column;
+    gap: calc(13.8 * var(--u));
+    z-index: 4;
+}
+
+.glyphs svg {
+    width: max(11px, calc(17 * var(--u)));
+    height: auto;
+    color: rgba(237, 227, 218, 0.8);
+    display: block;
+}
+
+/* Hero Section (State 0) */
+.h1 {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.stage[data-state="0"] .h1 a,
+.stage[data-state="0"] .h1 button {
+    pointer-events: auto;
+}
+
+.stage:not([data-state="0"]) .h1,
+.stage:not([data-state="0"]) .fg {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.h1 h1 {
+    position: absolute;
+    left: calc(38 * var(--u));
+    top: calc(93 * var(--u));
+    overflow: hidden;
+    padding-bottom: 0.08em;
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-stretch: 100%;
+    font-weight: 400;
+    font-size: calc(46.2 * var(--u));
+    line-height: 1.2;
+    letter-spacing: -0.012em;
+    word-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.h1 h1 > span,
+.h1 .hero-body > span {
+    display: block;
+}
+
+.h1 .hero-body {
+    position: absolute;
+    left: calc(1204 * var(--u));
+    top: calc(99 * var(--u));
+    width: calc(202 * var(--u));
+    overflow: hidden;
+    font-size: max(11px, calc(12.6 * var(--u)));
+    line-height: 1.36;
+    color: rgba(237, 227, 218, 0.86);
+}
+
+.vcard {
+    position: absolute;
+    left: calc(92 * var(--u));
+    top: calc(206 * var(--u));
+    width: calc(164 * var(--u));
+    height: calc(114 * var(--u));
+    border: 1px solid rgba(237, 227, 218, 0.18);
+    background: var(--dark);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.vcard-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.8s var(--ease-out);
+}
+
+.vcard:hover .vcard-bg {
+    transform: scale(1.06);
+}
+
+.vcard::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(18, 17, 16, 0.22);
+    pointer-events: none;
+}
+
+.vcard #play {
+    position: relative;
+    z-index: 2;
+    width: max(16px, calc(26 * var(--u)));
+    height: auto;
+    transition: transform 0.4s var(--ease-out);
+}
+
+.vcard:hover #play {
+    transform: scale(1.12);
+}
+
+.vcard-tag {
+    position: absolute;
+    left: calc(8 * var(--u));
+    bottom: calc(6 * var(--u));
+    z-index: 2;
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-size: max(11px, calc(10.5 * var(--u)));
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(237, 227, 218, 0.82);
+}
+
+.captions {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(14 * var(--u));
+    height: calc(40 * var(--u));
+}
+
+.cap {
+    position: absolute;
+    bottom: 0;
+    overflow: hidden;
+}
+
+.cap-1 { left: calc(37 * var(--u)); }
+.cap-2 { left: calc(411 * var(--u)); }
+.cap-3 { left: calc(786 * var(--u)); }
+.cap-4 { left: calc(1173 * var(--u)); }
+
+.cap .mi {
+    display: flex;
+    align-items: center;
+    gap: calc(14 * var(--u));
+}
+
+.cap .num {
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-stretch: 104%;
+    font-weight: 300;
+    font-size: calc(33.3 * var(--u));
+    line-height: 1;
+}
+
+.cap .txt {
+    border-left: 1px solid rgba(237, 227, 218, 0.4);
+    padding-left: calc(12 * var(--u));
+    font-size: max(11px, calc(11.6 * var(--u)));
+    line-height: 1.3;
+    color: rgba(237, 227, 218, 0.82);
+}
+
+/* Shared Multi-Page Scroll Layer (States 1, 2, 3, 4) */
+.scroll-page {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+}
+
+.scroll-page.is-active {
+    pointer-events: auto;
+    opacity: 1;
+    visibility: visible;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.scroll-page.is-animating {
+    visibility: visible;
+    opacity: 1;
+}
+
+/* State 1 (Page 02): Command Portals */
+.s2 {
+    padding: calc(124 * var(--u)) calc(74 * var(--u)) calc(48 * var(--u));
+    display: flex;
+    align-items: center;
+}
+
+.s2-wrap {
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: calc(42 * var(--u));
+}
+
+.s2-intro {
+    max-width: calc(390 * var(--u));
+}
+
+.page-eyebrow {
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-size: max(11px, calc(11.5 * var(--u)));
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--soft);
+    margin-bottom: calc(14 * var(--u));
+}
+
+.s2 h2,
+.s3 h2,
+.s4 h2,
+.s5 h2 {
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-stretch: 92%;
+    font-weight: 400;
+    font-size: calc(38 * var(--u));
+    line-height: calc(44 * var(--u));
+    text-transform: uppercase;
+    margin-bottom: calc(18 * var(--u));
+}
+
+.s2-copy,
+.page-copy {
+    font-size: max(11px, calc(14.2 * var(--u)));
+    line-height: 1.55;
+    color: rgba(237, 227, 218, 0.86);
+    margin-bottom: calc(24 * var(--u));
+}
+
+.s2-arrow {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    padding: 6px 12px 6px 0;
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-size: max(11px, calc(12 * var(--u)));
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--light);
+}
+
+.s2-arrow svg {
+    width: max(24px, calc(26 * var(--u)));
+    height: auto;
+    display: block;
+    transition: transform 0.35s var(--ease-out);
+}
+
+.s2-arrow:hover svg {
+    transform: translate(3px, -3px);
+}
+
+.cards {
+    display: flex;
+    gap: calc(19 * var(--u));
+}
+
+.card-tile {
+    position: relative;
+    width: calc(220 * var(--u));
+    height: calc(260 * var(--u));
+    background: var(--dark);
+    border: 1px solid rgba(237, 227, 218, 0.14);
+    overflow: hidden;
+    display: block;
+}
+
+.card-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.9s var(--ease-out);
+}
+
+.card-tile:hover .card-art {
+    transform: scale(1.05);
+}
+
+.card-tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(18, 17, 16, 0) 50%, rgba(18, 17, 16, 0.72) 100%);
+    pointer-events: none;
+}
+
+.card-label {
+    position: absolute;
+    left: calc(16 * var(--u));
+    bottom: calc(14 * var(--u));
+    z-index: 2;
+    font-size: max(11px, calc(16.5 * var(--u)));
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.card-sub {
+    position: absolute;
+    left: calc(16 * var(--u));
+    top: calc(14 * var(--u));
+    z-index: 2;
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-size: max(11px, calc(10.5 * var(--u)));
+    letter-spacing: 0.1em;
+    color: var(--soft);
+    text-transform: uppercase;
+}
+
+/* State 2 (Page 03): Capabilities Grid */
+.s3 {
+    padding: calc(120 * var(--u)) calc(74 * var(--u)) calc(48 * var(--u));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.s3-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: calc(32 * var(--u));
+    margin-bottom: calc(34 * var(--u));
+}
+
+.s3-head .page-copy {
+    max-width: calc(430 * var(--u));
+    margin-bottom: 0;
+}
+
+.cap-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: calc(18 * var(--u));
+}
+
+.cap-card {
+    background: rgba(31, 24, 21, 0.88);
+    border: 1px solid rgba(237, 227, 218, 0.14);
+    padding: calc(24 * var(--u));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: calc(260 * var(--u));
+    transition: border-color 0.35s var(--ease-out), transform 0.35s var(--ease-out);
+}
+
+.cap-card:hover {
+    border-color: rgba(197, 121, 75, 0.65);
+    transform: translateY(-3px);
+}
+
+.cap-card-num {
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-weight: 300;
+    font-size: calc(34 * var(--u));
+    line-height: 1;
+    color: var(--soft);
+    margin-bottom: calc(18 * var(--u));
+}
+
+.cap-card h3 {
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-size: max(13px, calc(16 * var(--u)));
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    margin-bottom: calc(10 * var(--u));
+}
+
+.cap-card p {
+    font-size: max(11px, calc(13 * var(--u)));
+    line-height: 1.55;
+    color: rgba(237, 227, 218, 0.78);
+    margin-bottom: calc(18 * var(--u));
+}
+
+.cap-card-link {
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-size: max(11px, calc(11 * var(--u)));
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--light);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cap-card-link:hover {
+    color: var(--soft);
+}
+
+/* State 3 (Page 04): National Grid & Readiness */
+.s4 {
+    padding: calc(116 * var(--u)) calc(74 * var(--u)) calc(48 * var(--u));
+    display: flex;
+    align-items: center;
+}
+
+.s4-layout {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: calc(48 * var(--u));
+    align-items: center;
+}
+
+.s4-visual {
+    background: rgba(31, 24, 21, 0.85);
+    border: 1px solid rgba(237, 227, 218, 0.14);
+    padding: calc(22 * var(--u));
+    position: relative;
+}
+
+.s4-visual svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.s4-pillars {
+    display: flex;
+    flex-direction: column;
+    gap: calc(14 * var(--u));
+    margin-bottom: calc(24 * var(--u));
+}
+
+.s4-pillar {
+    border-left: 2px solid var(--soft);
+    padding: calc(8 * var(--u)) 0 calc(8 * var(--u)) calc(16 * var(--u));
+    background: rgba(31, 24, 21, 0.55);
+}
+
+.s4-pillar strong {
+    display: block;
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-size: max(12px, calc(13.5 * var(--u)));
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+}
+
+.s4-pillar span {
+    font-size: max(11px, calc(12.8 * var(--u)));
+    color: rgba(237, 227, 218, 0.78);
+    line-height: 1.45;
+}
+
+.s4-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.btn-dc {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(11 * var(--u)) calc(22 * var(--u));
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-size: max(11px, calc(11.5 * var(--u)));
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-radius: 2px;
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+.btn-dc-primary {
+    background: var(--soft);
+    color: var(--deep);
+    border: 1px solid var(--soft);
+    font-weight: 600;
+}
+
+.btn-dc-primary:hover {
+    background: #d88a5b;
+    border-color: #d88a5b;
+}
+
+.btn-dc-outline {
+    background: transparent;
+    color: var(--light);
+    border: 1px solid rgba(237, 227, 218, 0.28);
+}
+
+.btn-dc-outline:hover {
+    border-color: var(--soft);
+    color: var(--soft);
+}
+
+/* State 4 (Page 05): Dedicated Footer Scroll Page */
+.s5 {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-top: calc(108 * var(--u));
+    background: linear-gradient(to bottom, rgba(18, 17, 16, 0.72) 0%, rgba(0, 0, 0, 0.96) 55%, #000000 100%);
+}
+
+.s5-closing {
+    padding: calc(28 * var(--u)) calc(74 * var(--u)) calc(24 * var(--u));
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: calc(32 * var(--u));
+    flex-wrap: wrap;
+}
+
+.s5-closing p {
+    max-width: calc(480 * var(--u));
+    font-size: max(11px, calc(14 * var(--u)));
+    color: rgba(237, 227, 218, 0.8);
+    line-height: 1.5;
+}
+
+/* State Switcher Rail */
+.state-cue {
+    position: absolute;
+    right: calc(24 * var(--u));
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.state-dot {
+    width: 28px;
+    height: 28px;
+    background: rgba(18, 17, 16, 0.6);
+    border: 1px solid rgba(237, 227, 218, 0.2);
+    color: rgba(237, 227, 218, 0.76);
+    font-family: "Archivo Wide", "Archivo", sans-serif;
+    font-size: 11px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: border-color 0.3s ease, color 0.3s ease, background-color 0.3s ease;
+}
+
+.state-dot:hover {
+    border-color: var(--soft);
+    color: var(--light);
+}
+
+.state-dot.active {
+    border-color: var(--soft);
+    color: var(--deep);
+    background: var(--soft);
+}
+
+/* Slide-over Menu Drawer */
+.drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(18, 17, 16, 0.72);
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s var(--ease-out);
+    z-index: 20;
+}
+
+.drawer-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(92vw, 390px);
+    background: var(--dark);
+    border-left: 1px solid rgba(237, 227, 218, 0.16);
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transform: translateX(100%);
+    transition: transform 0.45s var(--ease-out);
+    z-index: 21;
+}
+
+.drawer.open {
+    transform: translateX(0);
+}
+
+.drawer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(237, 227, 218, 0.12);
+}
+
+.drawer-close {
+    width: 34px;
+    height: 34px;
+    background: var(--deep);
+    border: 1px solid rgba(237, 227, 218, 0.2);
+    color: var(--light);
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.drawer-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.drawer-link {
+    padding: 12px 14px;
+    border: 1px solid rgba(237, 227, 218, 0.12);
+    background: rgba(18, 17, 16, 0.45);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.drawer-link:hover {
+    border-color: var(--soft);
+    background: rgba(197, 121, 75, 0.12);
+}
+
+.drawer-foot {
+    border-top: 1px solid rgba(237, 227, 218, 0.12);
+    padding-top: 16px;
+    font-size: 12px;
+    color: rgba(237, 227, 218, 0.65);
+    line-height: 1.5;
+}
+
+/* Reduced motion */
+.stage.rm .card-art,
+.stage.rm .vcard-bg,
+.stage.rm .plate {
+    transition: none;
+}
+
+/* Mobile & Portrait */
+@media (max-width: 820px), (max-aspect-ratio: 1/1) {
+    :root {
+        --u: calc(100vw / 390);
+        --mb: 96px;
+    }
+
+    .shade {
+        background: linear-gradient(
+            to bottom,
+            rgba(18, 17, 16, .9) 0%,
+            rgba(18, 17, 16, .62) 30%,
+            rgba(18, 17, 16, .25) 48%,
+            rgba(18, 17, 16, 0) 60%,
+            rgba(18, 17, 16, .45) 100%
+        );
+    }
+
+    header {
+        height: auto;
+        padding: 16px 18px 0;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .logo-link svg {
+        width: 42px;
+    }
+
+    .nav-links {
+        position: static;
+        transform: none;
+        width: 100%;
+        order: 3;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 4px;
+    }
+
+    .nav-links a {
+        font-size: 11px;
+    }
+
+    .menu-btn {
+        width: 30px;
+        height: 28px;
+        gap: 7px;
+    }
+
+    .glyphs {
+        left: 18px;
+        top: 94px;
+        flex-direction: row;
+        gap: 12px;
+    }
+
+    .glyphs svg {
+        width: 13px;
+    }
+
+    .h1 h1 {
+        left: 18px;
+        right: 18px;
+        top: 118px;
+        white-space: normal;
+        font-size: min(26px, 6.4vw);
+        line-height: 1.2;
+    }
+
+    .h1 .hero-body {
+        left: 18px;
+        top: calc(118px + 3 * 1.2 * min(26px, 6.4vw) + 14px);
+        width: min(300px, 60vw);
+        font-size: 12.5px;
+    }
+
+    .vcard {
+        left: auto;
+        right: 18px;
+        top: calc(118px + 3 * 1.2 * min(26px, 6.4vw) + 14px);
+        width: min(120px, 26vw);
+        height: min(84px, 18vw);
+    }
+
+    .fg {
+        height: calc(100vw * 810 / 1440 + 192px);
+    }
+
+    .word {
+        top: calc(410 * var(--s));
+        font-size: calc(156 * var(--s));
+    }
+
+    .captions {
+        left: 18px;
+        right: 18px;
+        bottom: 16px;
+        height: auto;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+
+    .cap {
+        position: static;
+    }
+
+    .cap .mi {
+        gap: 10px;
+    }
+
+    .cap .num {
+        font-size: 22px;
+    }
+
+    .cap .txt {
+        font-size: 11px;
+        padding-left: 8px;
+    }
+
+    .s2, .s3, .s4, .s5 {
+        padding: 114px 18px 28px;
+        display: block;
+    }
+
+    .s5 {
+        padding: 114px 0 0;
+    }
+
+    .s5-closing {
+        padding: 0 18px 24px;
+    }
+
+    .s2-wrap,
+    .s3-head,
+    .s4-layout {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 18px;
+    }
+
+    .s2 h2, .s3 h2, .s4 h2, .s5 h2 {
+        font-size: min(24px, 6vw);
+        line-height: 1.28;
+        margin-bottom: 10px;
+    }
+
+    .s2-copy, .page-copy {
+        font-size: 12.5px;
+        margin-bottom: 14px;
+    }
+
+    .cards {
+        width: 100%;
+        gap: 8px;
+    }
+
+    .card-tile {
+        width: calc((100% - 16px) / 3);
+        height: auto;
+        aspect-ratio: 216 / 246;
+    }
+
+    .card-label,
+    .card-sub {
+        left: 10px;
+        font-size: 11px;
+    }
+
+    .cap-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .cap-card {
+        min-height: auto;
+        padding: 16px;
+    }
+
+    .state-cue {
+        display: none;
+    }
+}
+
+/* Portrait Tablets */
+@media (min-width: 600px) and (max-aspect-ratio: 1/1) {
+    :root {
+        --u: calc(100vw / 760);
+        --mb: 76px;
+    }
+
+    .nav-links {
+        position: absolute;
+        left: 50%;
+        top: 28px;
+        transform: translateX(-50%);
+        width: auto;
+        order: 0;
+        gap: 32px;
+        margin-top: 0;
+    }
+
+    .nav-links a {
+        font-size: 12px;
+    }
+
+    .h1 h1 {
+        top: 130px;
+        font-size: min(40px, 5.4vw);
+    }
+
+    .h1 .hero-body {
+        top: calc(130px + 3 * 1.2 * min(40px, 5.4vw) + 18px);
+        width: 300px;
+        font-size: 14px;
+    }
+
+    .vcard {
+        top: calc(130px + 3 * 1.2 * min(40px, 5.4vw) + 18px);
+        width: 200px;
+        height: 140px;
+    }
+
+    .captions {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    .fg {
+        height: calc(100vw * 810 / 1440 + 152px);
+    }
+
+    .cap-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Short Landscape Phones */
+@media (max-height: 520px) and (orientation: landscape) {
+    :root {
+        --u: calc(100vh / 470);
+        --mb: 36px;
+    }
+
+    .nav-links {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: auto;
+        order: 0;
+        gap: 22px;
+    }
+
+    .h1 h1 {
+        left: 20px;
+        top: 72px;
+        width: 58vw;
+        white-space: normal;
+        font-size: clamp(15px, 2.6vw, 22px);
+    }
+
+    .h1 .hero-body {
+        left: auto;
+        right: 20px;
+        top: 72px;
+        width: 28vw;
+        font-size: 11px;
+    }
+
+    .vcard,
+    .glyphs,
+    .s2-arrow {
+        display: none;
+    }
+
+    .captions {
+        left: 20px;
+        right: 20px;
+        bottom: 8px;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        height: auto;
+    }
+
+    .fg {
+        height: calc(100vw * 810 / 1440 + 36px);
+    }
+}
+</style>
+</head>
+<body>
+<main class="stage pre" id="stage" data-state="0">
+    <!-- Hero Atmospheric Plate (Straight-On Command Gate) -->
+    <svg class="plate plate-h1" viewBox="0 0 1440 810" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+            <radialGradient id="dc-sky" cx="50%" cy="16%" r="70%">
+                <stop offset="0%" stop-color="#5D3827" stop-opacity="0.58"/>
+                <stop offset="45%" stop-color="#1F1815" stop-opacity="0.88"/>
+                <stop offset="100%" stop-color="#121110" stop-opacity="1"/>
+            </radialGradient>
+            <radialGradient id="dc-sun" cx="50%" cy="46%" r="22%">
+                <stop offset="0%" stop-color="#EDE3DA" stop-opacity="0.92"/>
+                <stop offset="28%" stop-color="#C5794B" stop-opacity="0.82"/>
+                <stop offset="68%" stop-color="#5D3827" stop-opacity="0.34"/>
+                <stop offset="100%" stop-color="#121110" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="dc-floor" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#191513"/>
+                <stop offset="50%" stop-color="#271B16"/>
+                <stop offset="100%" stop-color="#121110"/>
+            </linearGradient>
+            <linearGradient id="dc-pillar" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#0C0B0A"/>
+                <stop offset="50%" stop-color="#1C1614"/>
+                <stop offset="100%" stop-color="#0A0908"/>
+            </linearGradient>
+        </defs>
+        <rect width="1440" height="810" fill="url(#dc-sky)"/>
+        <rect x="460" y="0" width="520" height="86" fill="#C5794B" opacity="0.22"/>
+        <rect x="560" y="0" width="320" height="32" fill="#EDE3DA" opacity="0.18"/>
+        <g stroke="#EDE3DA" stroke-opacity="0.06" stroke-width="1">
+            <line x1="0" y1="540" x2="1440" y2="540"/>
+            <line x1="180" y1="0" x2="360" y2="540"/>
+            <line x1="1260" y1="0" x2="1080" y2="540"/>
+            <line x1="720" y1="80" x2="720" y2="810"/>
+            <line x1="720" y1="540" x2="120" y2="810"/>
+            <line x1="720" y1="540" x2="1320" y2="810"/>
+        </g>
+        <rect x="0" y="540" width="1440" height="270" fill="url(#dc-floor)"/>
+        <ellipse cx="720" cy="600" rx="220" ry="70" fill="#C5794B" opacity="0.18"/>
+        <ellipse cx="720" cy="585" rx="90" ry="26" fill="#EDE3DA" opacity="0.12"/>
+        <circle cx="720" cy="340" r="230" fill="url(#dc-sun)"/>
+        <circle cx="720" cy="340" r="92" fill="none" stroke="#C5794B" stroke-opacity="0.5" stroke-width="1.5" stroke-dasharray="4 8"/>
+        <circle cx="720" cy="340" r="134" fill="none" stroke="#EDE3DA" stroke-opacity="0.18" stroke-width="1"/>
+        <rect x="460" y="168" width="520" height="24" rx="2" fill="url(#dc-pillar)"/>
+        <rect x="505" y="216" width="430" height="15" fill="#141110"/>
+        <rect x="530" y="184" width="24" height="330" fill="url(#dc-pillar)"/>
+        <rect x="886" y="184" width="24" height="330" fill="url(#dc-pillar)"/>
+        <g fill="#121110" opacity="0.92">
+            <rect x="612" y="230" width="8" height="278"/>
+            <rect x="652" y="230" width="8" height="278"/>
+            <rect x="716" y="230" width="8" height="278"/>
+            <rect x="780" y="230" width="8" height="278"/>
+            <rect x="820" y="230" width="8" height="278"/>
+        </g>
+        <g>
+            <ellipse cx="430" cy="458" rx="46" ry="36" fill="#C5794B" opacity="0.22"/>
+            <path d="M412 480 L448 480 L442 514 L418 514 Z" fill="#161312"/>
+            <path d="M430 438 C438 452 442 466 430 478 C418 466 422 452 430 438Z" fill="#C5794B"/>
+            <ellipse cx="1010" cy="458" rx="46" ry="36" fill="#C5794B" opacity="0.22"/>
+            <path d="M992 480 L1028 480 L1022 514 L998 514 Z" fill="#161312"/>
+            <path d="M1010 438 C1018 452 1022 466 1010 478 C998 466 1002 452 1010 438Z" fill="#C5794B"/>
+        </g>
+        <path d="M1280 0 C1340 80 1320 180 1370 250 C1400 290 1440 310 1440 310 L1440 0 Z" fill="#3B1A15" opacity="0.72"/>
+    </svg>
+
+    <!-- Section 2 Atmospheric Plate (Three-Quarter Angled Command Courtyard) -->
+    <svg class="plate plate-s2" viewBox="0 0 1440 810" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+            <radialGradient id="dc-s2-sky" cx="68%" cy="18%" r="72%">
+                <stop offset="0%" stop-color="#5D3827" stop-opacity="0.54"/>
+                <stop offset="50%" stop-color="#1F1815" stop-opacity="0.9"/>
+                <stop offset="100%" stop-color="#121110" stop-opacity="1"/>
+            </radialGradient>
+            <radialGradient id="dc-s2-sun" cx="68%" cy="44%" r="24%">
+                <stop offset="0%" stop-color="#EDE3DA" stop-opacity="0.88"/>
+                <stop offset="32%" stop-color="#C5794B" stop-opacity="0.76"/>
+                <stop offset="75%" stop-color="#5D3827" stop-opacity="0.24"/>
+                <stop offset="100%" stop-color="#121110" stop-opacity="0"/>
+            </radialGradient>
+        </defs>
+        <rect width="1440" height="810" fill="url(#dc-s2-sky)"/>
+        <polygon points="480,0 920,0 1320,240 1120,240" fill="#C5794B" opacity="0.12"/>
+        <g stroke="#EDE3DA" stroke-opacity="0.06" stroke-width="1">
+            <line x1="0" y1="560" x2="1440" y2="490"/>
+            <line x1="220" y1="810" x2="980" y2="512"/>
+            <line x1="640" y1="810" x2="1060" y2="508"/>
+            <line x1="1080" y1="810" x2="1160" y2="504"/>
+        </g>
+        <circle cx="980" cy="326" r="230" fill="url(#dc-s2-sun)"/>
+        <circle cx="980" cy="326" r="114" fill="none" stroke="#C5794B" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="4 8"/>
+        <polygon points="710,165 1230,202 1230,228 710,194" fill="#141110"/>
+        <polygon points="740,214 1200,246 1200,262 740,232" fill="#191513"/>
+        <rect x="768" y="186" width="22" height="300" fill="#121110"/>
+        <rect x="1128" y="210" width="26" height="290" fill="#121110"/>
+        <g fill="#121110" opacity="0.9">
+            <rect x="850" y="236" width="7" height="248"/>
+            <rect x="910" y="240" width="7" height="246"/>
+            <rect x="972" y="244" width="7" height="244"/>
+            <rect x="1034" y="248" width="7" height="242"/>
+            <rect x="1088" y="252" width="7" height="240"/>
+        </g>
+        <path d="M0 460 L260 500 L430 610 L540 810 L0 810 Z" fill="#121110"/>
+        <path d="M0 460 L260 500 L430 610 L540 810" fill="none" stroke="#C5794B" stroke-opacity="0.32" stroke-width="1.5"/>
+    </svg>
+
+    <!-- Camera Interpolation Canvas -->
+    <canvas class="cam" id="cam" width="1280" height="720"></canvas>
+
+    <!-- Atmospheric Shade -->
+    <div class="shade"></div>
+
+    <!-- Foreground Word + Lowered Parallax Charcoal Terrain Mounds -->
+    <div class="fg" id="fg">
+        <div class="word" id="word" aria-hidden="true">
+            <span><i>D</i><i>i</i><i>s</i><i>a</i><i>s</i><i>t</i><i>e</i><i>r</i></span>
+        </div>
+        <svg class="mounds mound-l" viewBox="0 0 1440 360" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+                <linearGradient id="dc-ml" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#1E1714"/>
+                    <stop offset="55%" stop-color="#151211"/>
+                    <stop offset="100%" stop-color="#121110"/>
+                </linearGradient>
+            </defs>
+            <path d="M0 36 L140 94 L270 198 L450 278 L600 322 L720 356 L1440 360 L0 360 Z" fill="url(#dc-ml)"/>
+            <path d="M0 36 L140 94 L270 198 L450 278 L600 322 L720 356" fill="none" stroke="#C5794B" stroke-width="2" stroke-opacity="0.58"/>
+        </svg>
+        <svg class="mounds mound-r" viewBox="0 0 1440 360" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+                <linearGradient id="dc-mr" x1="1" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1F1815"/>
+                    <stop offset="55%" stop-color="#151211"/>
+                    <stop offset="100%" stop-color="#121110"/>
+                </linearGradient>
+            </defs>
+            <path d="M1440 28 L1300 92 L1170 198 L990 278 L840 322 L720 356 L0 360 L1440 360 Z" fill="url(#dc-mr)"/>
+            <path d="M1440 28 L1300 92 L1170 198 L990 278 L840 322 L720 356" fill="none" stroke="#C5794B" stroke-width="2" stroke-opacity="0.58"/>
+        </svg>
+    </div>
+
+    <!-- Top Navigation -->
+    <header>
+        <a href="{% url 'disaster_management:home' %}" class="logo-link" aria-label="DisasterCare home">
+            {% include "includes/brand_emblem.html" with size="52" %}
+        </a>
+        <nav aria-label="Primary Navigation">
+            <ul class="nav-links">
+                <li><a href="{% url 'disaster_management:login' %}">Sign In</a></li>
+                <li><a href="{% url 'disaster_management:register' %}">Register</a></li>
+                <li><a href="{% url 'disaster_management:about' %}">About Us</a></li>
+                <li><a href="{% url 'disaster_management:contact' %}">Contact Us</a></li>
+                <li><a href="{% url 'disaster_management:password_reset' %}">Recovery</a></li>
+            </ul>
+        </nav>
+        <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">
+            <span></span>
+            <span></span>
+        </button>
+    </header>
+
+    <!-- Left Glyph Column -->
+    <div class="glyphs" aria-hidden="true">
+        <svg viewBox="0 0 16 16" fill="none"><line x1="8" y1="1" x2="8" y2="15" stroke="currentColor" stroke-width="1.3"/><line x1="4" y1="5" x2="12" y2="5" stroke="currentColor" stroke-width="1.3"/></svg>
+        <svg viewBox="0 0 16 16" fill="none"><polygon points="8,1.5 14.5,8 8,14.5 1.5,8" stroke="currentColor" stroke-width="1.3"/></svg>
+        <svg viewBox="0 0 16 16" fill="none"><line x1="8" y1="2" x2="8" y2="14" stroke="currentColor" stroke-width="1.3"/><line x1="2" y1="8" x2="14" y2="8" stroke="currentColor" stroke-width="1.3"/></svg>
+        <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="3" r="1.2"/><circle cx="8" cy="13" r="1.2"/><circle cx="3" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg>
+        <svg viewBox="0 0 16 16" fill="none"><line x1="8" y1="1.5" x2="8" y2="14.5" stroke="currentColor" stroke-width="1.2"/><line x1="1.5" y1="8" x2="14.5" y2="8" stroke="currentColor" stroke-width="1.2"/><line x1="3.4" y1="3.4" x2="12.6" y2="12.6" stroke="currentColor" stroke-width="1.2"/><line x1="12.6" y1="3.4" x2="3.4" y2="12.6" stroke="currentColor" stroke-width="1.2"/></svg>
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L9.9 6.1L15 8L9.9 9.9L8 15L6.1 9.9L1 8L6.1 6.1Z"/></svg>
+        <svg viewBox="0 0 16 16" fill="none"><polygon points="8,2 14.5,13.5 1.5,13.5" stroke="currentColor" stroke-width="1.3"/><line x1="5" y1="10" x2="11" y2="10" stroke="currentColor" stroke-width="1.3"/></svg>
+    </div>
+
+    <!-- Page 01: Hero -->
+    <section class="h1" id="heroSection" aria-label="DisasterCare Overview">
+        <h1><span>Guarding every life in every crisis.</span></h1>
+        <p class="hero-body"><span>A national command grid where rapid triage and field coordination protect what matters most.</span></p>
+        <a href="{% url 'disaster_management:login' %}" class="vcard" aria-label="Enter DisasterCare Command">
+            <svg class="vcard-bg" viewBox="0 0 164 114" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect width="164" height="114" fill="#1F1815"/>
+                <circle cx="82" cy="57" r="42" fill="#C5794B" opacity="0.16"/>
+                <circle cx="82" cy="57" r="28" fill="none" stroke="#EDE3DA" stroke-opacity="0.22" stroke-dasharray="2 4"/>
+                <rect x="44" y="28" width="76" height="6" fill="#121110"/>
+                <rect x="52" y="34" width="6" height="58" fill="#121110"/>
+                <rect x="106" y="34" width="6" height="58" fill="#121110"/>
+                <line x1="0" y1="92" x2="164" y2="92" stroke="#C5794B" stroke-opacity="0.35"/>
+            </svg>
+            <svg id="play" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M7 4L19 12L7 20Z" stroke="#EDE3DA" stroke-width="1.4" stroke-linejoin="round"/>
+            </svg>
+            <span class="vcard-tag">Enter</span>
+        </a>
+        <div class="captions">
+            <div class="cap cap-1"><div class="mi"><span class="num">01</span><span class="txt">Rapid triage,<br>AI-assisted priority.</span></div></div>
+            <div class="cap cap-2"><div class="mi"><span class="num">02</span><span class="txt">Early warnings,<br>district-wide reach.</span></div></div>
+            <div class="cap cap-3"><div class="mi"><span class="num">03</span><span class="txt">Shelters &amp; relief,<br>tracked in real time.</span></div></div>
+            <div class="cap cap-4"><div class="mi"><span class="num">04</span><span class="txt">Verified teams,<br>coordinated dispatch.</span></div></div>
+        </div>
+    </section>
+
+    <!-- Page 02: Command Portals -->
+    <section class="scroll-page s2" id="s2Section" data-page="1" aria-label="Command Portals">
+        <div class="s2-wrap">
+            <div class="s2-intro">
+                <div class="page-eyebrow">02 / Access Portals</div>
+                <h2>Unified<br>command<br>for India.</h2>
+                <p class="s2-copy">Step into the national disaster operations grid where citizens, field responders, and command centers act as one. Track active incidents, coordinate evacuations, allocate shelters, and safeguard critical infrastructure across every state.</p>
+                <a href="{% url 'disaster_management:login' %}" class="s2-arrow" aria-label="Proceed to Sign In">
+                    <span>Enter Portal</span>
+                    <svg viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <line x1="3" y1="23" x2="23" y2="3" stroke="#EDE3DA" stroke-width="1.5"/>
+                        <polyline points="8,3 23,3 23,18" stroke="#EDE3DA" stroke-width="1.5"/>
+                    </svg>
+                </a>
+            </div>
+            <div class="cards">
+                <a href="{% url 'disaster_management:login' %}" class="card-tile">
+                    <svg class="card-art" viewBox="0 0 216 246" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <rect width="216" height="246" fill="#1F1815"/>
+                        <circle cx="108" cy="96" r="56" fill="#C5794B" opacity="0.22"/>
+                        <g stroke="#EDE3DA" stroke-opacity="0.14">
+                            <line x1="42" y1="0" x2="42" y2="246"/>
+                            <line x1="108" y1="0" x2="108" y2="246"/>
+                            <line x1="174" y1="0" x2="174" y2="246"/>
+                            <line x1="0" y1="120" x2="216" y2="120"/>
+                        </g>
+                        <rect x="64" y="64" width="88" height="10" fill="#121110"/>
+                        <rect x="74" y="74" width="10" height="118" fill="#121110"/>
+                        <rect x="132" y="74" width="10" height="118" fill="#121110"/>
+                    </svg>
+                    <span class="card-sub">01 / Portal</span>
+                    <span class="card-label">Sign In</span>
+                </a>
+                <a href="{% url 'disaster_management:register_responder' %}" class="card-tile">
+                    <svg class="card-art" viewBox="0 0 216 246" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <rect width="216" height="246" fill="#1F1815"/>
+                        <circle cx="108" cy="112" r="70" fill="none" stroke="#C5794B" stroke-opacity="0.4" stroke-dasharray="3 6"/>
+                        <circle cx="108" cy="112" r="42" fill="none" stroke="#EDE3DA" stroke-opacity="0.25"/>
+                        <circle cx="108" cy="112" r="10" fill="#C5794B"/>
+                        <line x1="108" y1="112" x2="160" y2="62" stroke="#EDE3DA" stroke-opacity="0.7" stroke-width="1.5"/>
+                    </svg>
+                    <span class="card-sub">02 / Field</span>
+                    <span class="card-label">Responder</span>
+                </a>
+                <a href="{% url 'disaster_management:register_reporter' %}" class="card-tile">
+                    <svg class="card-art" viewBox="0 0 216 246" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <rect width="216" height="246" fill="#1F1815"/>
+                        <polygon points="108,42 172,168 44,168" fill="#5D3827" fill-opacity="0.35" stroke="#C5794B" stroke-width="1.5"/>
+                        <line x1="108" y1="88" x2="108" y2="128" stroke="#EDE3DA" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="108" cy="146" r="3" fill="#EDE3DA"/>
+                    </svg>
+                    <span class="card-sub">03 / Citizen</span>
+                    <span class="card-label">Reporter</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Page 03: Capabilities -->
+    <section class="scroll-page s3" id="s3Section" data-page="2" aria-label="Core Response Capabilities">
+        <div class="s3-head">
+            <div>
+                <div class="page-eyebrow">03 / Capabilities</div>
+                <h2>Built for every<br>stage of impact.</h2>
+            </div>
+            <p class="page-copy">From the first distress report to multi-agency relief allocation, every module operates on live coordinates and verified telemetry.</p>
+        </div>
+        <div class="cap-grid">
+            <div class="cap-card">
+                <div>
+                    <div class="cap-card-num">01</div>
+                    <h3>AI Severity Triage</h3>
+                    <p>Automated risk scoring, consequence forecasts, and duplicate screening prioritize critical emergencies within seconds of submission.</p>
+                </div>
+                <a href="{% url 'disaster_management:login' %}?next={% url 'disaster_management:incident_report_emergency' %}" class="cap-card-link">Emergency Intake &rarr;</a>
+            </div>
+            <div class="cap-card">
+                <div>
+                    <div class="cap-card-num">02</div>
+                    <h3>Early Warning Grid</h3>
+                    <p>Synchronized advisories, watches, and extreme alerts mapped across states and districts with subscriber notifications.</p>
+                </div>
+                <a href="{% url 'disaster_management:login' %}?next={% url 'disaster_management:warning_list' %}" class="cap-card-link">View Warnings &rarr;</a>
+            </div>
+            <div class="cap-card">
+                <div>
+                    <div class="cap-card-num">03</div>
+                    <h3>Shelters &amp; Evacuations</h3>
+                    <p>Real-time shelter occupancy tracking, evacuation route activation, and critical infrastructure resilience monitoring.</p>
+                </div>
+                <a href="{% url 'disaster_management:login' %}?next={% url 'disaster_management:shelter_list' %}" class="cap-card-link">Shelter Status &rarr;</a>
+            </div>
+            <div class="cap-card">
+                <div>
+                    <div class="cap-card-num">04</div>
+                    <h3>Proximity Dispatch</h3>
+                    <p>Live responder availability, GPS check-ins, and radius-aware task assignment get verified rescue teams on site faster.</p>
+                </div>
+                <a href="{% url 'disaster_management:register_responder' %}" class="cap-card-link">Responder Portal &rarr;</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Page 04: National Coverage & Readiness -->
+    <section class="scroll-page s4" id="s4Section" data-page="3" aria-label="National Coverage">
+        <div class="s4-layout">
+            <div class="s4-visual">
+                <svg viewBox="0 0 560 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <rect width="560" height="400" fill="#121110"/>
+                    <g stroke="#EDE3DA" stroke-opacity="0.08" stroke-width="1">
+                        <line x1="0" y1="80" x2="560" y2="80"/>
+                        <line x1="0" y1="160" x2="560" y2="160"/>
+                        <line x1="0" y1="240" x2="560" y2="240"/>
+                        <line x1="0" y1="320" x2="560" y2="320"/>
+                        <line x1="112" y1="0" x2="112" y2="400"/>
+                        <line x1="224" y1="0" x2="224" y2="400"/>
+                        <line x1="336" y1="0" x2="336" y2="400"/>
+                        <line x1="448" y1="0" x2="448" y2="400"/>
+                    </g>
+                    <circle cx="280" cy="200" r="145" fill="none" stroke="#C5794B" stroke-opacity="0.3" stroke-dasharray="4 6"/>
+                    <circle cx="280" cy="200" r="92" fill="none" stroke="#EDE3DA" stroke-opacity="0.18"/>
+                    <circle cx="280" cy="200" r="42" fill="#C5794B" fill-opacity="0.18" stroke="#C5794B" stroke-width="1.2"/>
+                    <!-- Stylized India Command Nodes -->
+                    <path d="M265 62 L308 82 L332 128 L388 145 L356 196 L318 232 L292 318 L266 346 L246 300 L226 244 L178 214 L194 164 L236 122 Z" fill="#1F1815" stroke="#C5794B" stroke-width="1.6"/>
+                    <g stroke="#EDE3DA" stroke-opacity="0.45" stroke-width="1">
+                        <line x1="274" y1="126" x2="220" y2="196"/>
+                        <line x1="274" y1="126" x2="342" y2="166"/>
+                        <line x1="220" y1="196" x2="274" y2="284"/>
+                        <line x1="342" y1="166" x2="274" y2="284"/>
+                    </g>
+                    <circle cx="274" cy="126" r="5" fill="#EDE3DA"/>
+                    <circle cx="220" cy="196" r="5" fill="#C5794B"/>
+                    <circle cx="342" cy="166" r="5" fill="#C5794B"/>
+                    <circle cx="274" cy="284" r="5" fill="#EDE3DA"/>
+                    <text x="20" y="34" fill="#C5794B" font-family="Archivo Wide, sans-serif" font-size="11" letter-spacing="2">INDIA COMMAND TELEMETRY</text>
+                    <text x="20" y="376" fill="#EDE3DA" fill-opacity="0.65" font-family="Onest, sans-serif" font-size="11">28 STATES · 8 UNION TERRITORIES · 24×7 DISPATCH</text>
+                </svg>
+            </div>
+            <div>
+                <div class="page-eyebrow">04 / National Grid</div>
+                <h2>One grid across<br>every state &amp; UT.</h2>
+                <p class="page-copy">DisasterCare brings districts, relief stockpiles, medical facilities, and verified emergency responders onto a single operational picture.</p>
+                <div class="s4-pillars">
+                    <div class="s4-pillar">
+                        <strong>Citizen Reports in Seconds</strong>
+                        <span>Geotagged incident submissions with photo/video verification and instant emergency escalation.</span>
+                    </div>
+                    <div class="s4-pillar">
+                        <strong>Coordinated Field Operations</strong>
+                        <span>Responder rankings, check-in status, and live incident maps keep rescue efforts synchronized.</span>
+                    </div>
+                    <div class="s4-pillar">
+                        <strong>Verified Relief &amp; Audits</strong>
+                        <span>Track damage assessments, resource requests, and shelter capacity from intake through closure.</span>
+                    </div>
+                </div>
+                <div class="s4-btns">
+                    <a href="{% url 'disaster_management:about' %}" class="btn-dc btn-dc-primary">About Us</a>
+                    <a href="{% url 'disaster_management:contact' %}" class="btn-dc btn-dc-outline">Contact Command</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Page 05: Dedicated Footer Scroll Page -->
+    <section class="scroll-page s5" id="s5Section" data-page="4" aria-label="Site Directory and Footer">
+        <div class="s5-closing">
+            <div>
+                <div class="page-eyebrow">05 / Directory &amp; Links</div>
+                <h2>Ready to enter<br>DisasterCare?</h2>
+            </div>
+            <div>
+                <p>Access the national emergency command portal, explore official weather &amp; flood links, or connect with our team 24&times;7.</p>
+            </div>
+        </div>
+        {% include "includes/footer.html" with is_landing=True %}
+    </section>
+
+    <!-- Desktop 5-Page State Switcher -->
+    <div class="state-cue" aria-label="Scroll Page Controls">
+        <button type="button" class="state-dot active" data-state-btn="0" title="01 Overview">01</button>
+        <button type="button" class="state-dot" data-state-btn="1" title="02 Portals">02</button>
+        <button type="button" class="state-dot" data-state-btn="2" title="03 Capabilities">03</button>
+        <button type="button" class="state-dot" data-state-btn="3" title="04 National Grid">04</button>
+        <button type="button" class="state-dot" data-state-btn="4" title="05 Footer & Links">05</button>
+    </div>
+</main>
+
+<!-- Slide-Over Navigation Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="navDrawer" aria-hidden="true">
+    <div>
+        <div class="drawer-head">
+            <span class="logo-link">
+                {% include "includes/brand_emblem.html" with size="34" %}
+                <span style="font-family:'Archivo Wide',sans-serif;letter-spacing:0.06em;text-transform:uppercase;font-size:14px;">DisasterCare</span>
+            </span>
+            <button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">&times;</button>
+        </div>
+        <div class="drawer-nav">
+            <a href="{% url 'disaster_management:login' %}" class="drawer-link"><span>Sign In to Command</span><span>&rarr;</span></a>
+            <a href="{% url 'disaster_management:register' %}" class="drawer-link"><span>Create Account</span><span>&rarr;</span></a>
+            <a href="{% url 'disaster_management:about' %}" class="drawer-link"><span>About Us</span><span>&rarr;</span></a>
+            <a href="{% url 'disaster_management:contact' %}" class="drawer-link"><span>Contact Us</span><span>&rarr;</span></a>
+            <a href="{% url 'disaster_management:password_reset' %}" class="drawer-link"><span>Reset Password</span><span>&rarr;</span></a>
+        </div>
+    </div>
+    <div class="drawer-foot">
+        Scroll, swipe, or use Arrow keys / 01–05 buttons to navigate all 5 homepage sections through to the footer.
+    </div>
+</aside>
+
+<script>
+(function () {
+    const stage = document.getElementById("stage");
+    const camCanvas = document.getElementById("cam");
+    const camCtx = camCanvas.getContext("2d");
+    const fgEl = document.getElementById("fg");
+    const wordEl = document.getElementById("word");
+    const moundL = document.querySelector(".mound-l");
+    const moundR = document.querySelector(".mound-r");
+    const plateH1 = document.querySelector(".plate-h1");
+    const plateS2 = document.querySelector(".plate-s2");
+    const navLinks = Array.from(document.querySelectorAll(".nav-links a"));
+    const menuBtn = document.getElementById("menuBtn");
+    const glyphs = document.querySelector(".glyphs");
+    const h1Span = document.querySelector(".h1 h1 > span");
+    const bodySpan = document.querySelector(".h1 .hero-body > span");
+    const vcard = document.querySelector(".vcard");
+    const playIcon = document.getElementById("play");
+    const letters = Array.from(document.querySelectorAll(".word i"));
+    const capRows = Array.from(document.querySelectorAll(".cap .mi"));
+
+    const pages = {
+        1: document.getElementById("s2Section"),
+        2: document.getElementById("s3Section"),
+        3: document.getElementById("s4Section"),
+        4: document.getElementById("s5Section")
+    };
+    const MAX_STATE = 4;
+
+    const stateButtons = Array.from(document.querySelectorAll("[data-state-btn]"));
+    const backToHeroBtn = document.getElementById("backToHeroBtn");
+    const drawer = document.getElementById("navDrawer");
+    const drawerBackdrop = document.getElementById("drawerBackdrop");
+    const drawerClose = document.getElementById("drawerClose");
+
+    const QOUT = "cubic-bezier(.25,1,.5,1)";
+    const COUT = "cubic-bezier(.33,1,.68,1)";
+    const CIN = "cubic-bezier(.32,0,.67,0)";
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let currentState = 0; // 0..4 (5 scroll pages)
+    let locked = true;
+    let runningAnims = [];
+    let cameraAnimRaf = null;
+    let cameraTimer = null;
+    let touchStartY = null;
+
+    function toggleDrawer(open) {
+        drawer.classList.toggle("open", open);
+        drawerBackdrop.classList.toggle("open", open);
+        drawer.setAttribute("aria-hidden", open ? "false" : "true");
+        menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    menuBtn.addEventListener("click", () => toggleDrawer(true));
+    drawerClose.addEventListener("click", () => toggleDrawer(false));
+    drawerBackdrop.addEventListener("click", () => toggleDrawer(false));
+
+    function updateStateButtons() {
+        stateButtons.forEach((btn) => {
+            const idx = Number(btn.getAttribute("data-state-btn"));
+            btn.classList.toggle("active", idx === currentState);
+        });
+    }
+
+    function trackAnim(anim) {
+        if (anim) runningAnims.push(anim);
+        return anim;
+    }
+
+    function commitAndClearAnims() {
+        for (const anim of runningAnims) {
+            try {
+                if (anim.playState === "running" || anim.playState === "paused") {
+                    anim.commitStyles();
+                }
+            } catch (e) {}
+            try {
+                anim.cancel();
+            } catch (e) {}
+        }
+        runningAnims = [];
+        if (cameraTimer) {
+            clearTimeout(cameraTimer);
+            cameraTimer = null;
+        }
+        if (cameraAnimRaf) {
+            cancelAnimationFrame(cameraAnimRaf);
+            cameraAnimRaf = null;
+        }
+    }
+
+    function renderCameraFrame(p) {
+        const w = camCanvas.width;
+        const h = camCanvas.height;
+        const ctx = camCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const sunX = w * (0.5 + 0.18 * p);
+        const sunY = h * (0.42 - 0.02 * p);
+        const bgGrad = ctx.createRadialGradient(sunX, h * 0.17, 20, sunX, h * 0.45, w * 0.65);
+        bgGrad.addColorStop(0, "rgba(93, 56, 39, 0.56)");
+        bgGrad.addColorStop(0.45, "rgba(31, 24, 21, 0.90)");
+        bgGrad.addColorStop(1, "#121110");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        const floorY = h * (0.667 + 0.024 * p);
+        const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
+        floorGrad.addColorStop(0, "#191513");
+        floorGrad.addColorStop(0.5, "#271B16");
+        floorGrad.addColorStop(1, "#121110");
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, floorY, w, h - floorY);
+
+        ctx.strokeStyle = "rgba(237, 227, 218, 0.07)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, floorY);
+        ctx.lineTo(w, floorY - 40 * p);
+        ctx.moveTo(w * (0.5 + 0.28 * p), floorY);
+        ctx.lineTo(w * (0.08 + 0.12 * p), h);
+        ctx.moveTo(w * (0.5 + 0.28 * p), floorY);
+        ctx.lineTo(w * (0.92 - 0.12 * p), h);
+        ctx.stroke();
+
+        const sunGrad = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 200);
+        sunGrad.addColorStop(0, "rgba(237, 227, 218, 0.90)");
+        sunGrad.addColorStop(0.28, "rgba(197, 121, 75, 0.80)");
+        sunGrad.addColorStop(0.7, "rgba(93, 56, 39, 0.30)");
+        sunGrad.addColorStop(1, "rgba(18, 17, 16, 0)");
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 200, 0, Math.PI * 2);
+        ctx.fill();
+
+        const gx = w * (0.32 + 0.175 * p);
+        const gw = w * (0.36 - 0.02 * p);
+        const gy = h * (0.21 + 0.02 * p);
+        const tilt = 28 * p;
+
+        ctx.fillStyle = "#121110";
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx + gw, gy + tilt);
+        ctx.lineTo(gx + gw, gy + tilt + 22);
+        ctx.lineTo(gx, gy + 22);
+        ctx.closePath();
+        ctx.fill();
+
+        const leftPillarX = gx + 48;
+        const rightPillarX = gx + gw - 70;
+        ctx.fillRect(leftPillarX, gy + 16, 20, h * 0.42);
+        ctx.fillRect(rightPillarX, gy + tilt + 16, 22, h * 0.41);
+
+        for (let i = 1; i <= 5; i++) {
+            const bx = leftPillarX + ((rightPillarX - leftPillarX) * i) / 6;
+            const by = gy + 48 + (tilt * i) / 6;
+            ctx.fillRect(bx, by, 6, h * 0.37);
+        }
+
+        if (p > 0.05) {
+            ctx.fillStyle = "#121110";
+            ctx.beginPath();
+            ctx.moveTo(0, h * (1 - 0.42 * p));
+            ctx.lineTo(w * 0.18 * p, h * (1 - 0.36 * p));
+            ctx.lineTo(w * 0.38 * p, h);
+            ctx.lineTo(0, h);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+
+    function runCamera(forward, delay, duration) {
+        if (reduceMotion) return;
+        cameraTimer = setTimeout(() => {
+            stage.classList.add("cam-on");
+            const start = performance.now();
+            function step(now) {
+                const raw = Math.min(1, (now - start) / duration);
+                const eased = 1 - Math.pow(1 - raw, 3);
+                const p = forward ? eased : 1 - eased;
+                renderCameraFrame(p);
+                if (raw < 1) {
+                    cameraAnimRaf = requestAnimationFrame(step);
+                } else {
+                    if (!forward) stage.classList.remove("cam-on");
+                    else stage.classList.remove("cam-on");
+                    cameraAnimRaf = null;
+                }
+            }
+            cameraAnimRaf = requestAnimationFrame(step);
+        }, delay);
+    }
+
+    function playHeroEntrance(baseOffset, includeChrome) {
+        if (includeChrome) {
+            trackAnim(plateH1.animate(
+                [{ transform: "scale(1.3)" }, { transform: "scale(1)" }],
+                { duration: 1350, delay: baseOffset, easing: QOUT, fill: "both" }
+            ));
+            navLinks.forEach((link, idx) => {
+                trackAnim(link.animate(
+                    [{ transform: "translateY(-110%)" }, { transform: "translateY(0)" }],
+                    { duration: 300, delay: baseOffset + 100 + idx * 100, easing: COUT, fill: "both" }
+                ));
+            });
+            trackAnim(menuBtn.animate(
+                [{ opacity: 0 }, { opacity: 1 }],
+                { duration: 200, delay: baseOffset + 530, easing: "linear", fill: "both" }
+            ));
+            trackAnim(glyphs.animate(
+                [{ opacity: 0, transform: "translateX(10px)" }, { opacity: 1, transform: "translateX(0)" }],
+                { duration: 400, delay: baseOffset + 600, easing: COUT, fill: "both" }
+            ));
+        }
+
+        trackAnim(moundR.animate(
+            [{ transform: "translateX(45%)" }, { transform: "translateX(0)" }],
+            { duration: 1700, delay: baseOffset, easing: QOUT, fill: "both" }
+        ));
+        trackAnim(moundL.animate(
+            [{ transform: "translateX(-45%)" }, { transform: "translateX(0)" }],
+            { duration: 1700, delay: baseOffset + 40, easing: QOUT, fill: "both" }
+        ));
+        trackAnim(h1Span.animate(
+            [{ transform: "translateY(-100%)" }, { transform: "translateY(0)" }],
+            { duration: 950, delay: baseOffset + 390, easing: COUT, fill: "both" }
+        ));
+        trackAnim(bodySpan.animate(
+            [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }],
+            { duration: 900, delay: baseOffset + 450, easing: COUT, fill: "both" }
+        ));
+        trackAnim(vcard.animate(
+            [{ opacity: 0 }, { opacity: 1 }],
+            { duration: 260, delay: baseOffset + 570, easing: "linear", fill: "both" }
+        ));
+        trackAnim(playIcon.animate(
+            [{ opacity: 0 }, { opacity: 1 }],
+            { duration: 230, delay: baseOffset + 970, easing: "linear", fill: "both" }
+        ));
+
+        const letterDelays = [0, 100, 270, 240, 200, 340, 310, 380];
+        letters.forEach((el, idx) => {
+            trackAnim(el.animate(
+                [{ opacity: 0, transform: "translateY(.06em)" }, { opacity: 1, transform: "translateY(0)" }],
+                { duration: 450, delay: baseOffset + 630 + (letterDelays[idx] || idx * 50), easing: COUT, fill: "both" }
+            ));
+        });
+
+        const capDelays = [730, 870, 970, 1000];
+        capRows.forEach((row, idx) => {
+            trackAnim(row.animate(
+                [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }],
+                { duration: 220, delay: baseOffset + capDelays[idx], easing: COUT, fill: "both" }
+            ));
+        });
+    }
+
+    function playHeroExit() {
+        trackAnim(h1Span.animate(
+            [{ transform: "translateY(0)" }, { transform: "translateY(-100%)" }],
+            { duration: 280, delay: 0, easing: CIN, fill: "both" }
+        ));
+        trackAnim(bodySpan.animate(
+            [{ transform: "translateY(0)" }, { transform: "translateY(100%)" }],
+            { duration: 250, delay: 50, easing: CIN, fill: "both" }
+        ));
+        capRows.forEach((row, idx) => {
+            trackAnim(row.animate(
+                [{ transform: "translateY(0)" }, { transform: "translateY(100%)" }],
+                { duration: 260, delay: idx * 20, easing: CIN, fill: "both" }
+            ));
+        });
+        trackAnim(vcard.animate(
+            [{ opacity: 1 }, { opacity: 0 }],
+            { duration: 130, delay: 350, easing: "linear", fill: "both" }
+        ));
+
+        const fgRect = fgEl.getBoundingClientRect();
+        const wordRect = wordEl.getBoundingClientRect();
+        const dropDist = Math.max(120, fgRect.bottom - wordRect.top + 8);
+        letters.forEach((el, idx) => {
+            trackAnim(el.animate(
+                [{ transform: "translateY(0)" }, { transform: `translateY(${dropDist}px)` }],
+                { duration: 450, delay: idx * 55, easing: CIN, fill: "both" }
+            ));
+        });
+
+        trackAnim(moundL.animate(
+            [{ transform: "translateX(0)" }, { transform: "translateX(-51%)" }],
+            { duration: 560, delay: 20, easing: CIN, fill: "both" }
+        ));
+        trackAnim(moundR.animate(
+            [{ transform: "translateX(0)" }, { transform: "translateX(51%)" }],
+            { duration: 450, delay: 150, easing: CIN, fill: "both" }
+        ));
+    }
+
+    function buildSlideKeyframes(fromPx, toPx) {
+        const frames = [];
+        const delta = toPx - fromPx;
+        for (let k = 0; k < 55; k++) {
+            const offset = k / 54;
+            const t = offset * 1.8;
+            let f = t < 0.47 ? 1 - 1.506 * t : 0.293 * Math.exp(-(t - 0.47) / 0.232);
+            if (k === 54) f = 0;
+            const currentPx = toPx - delta * f;
+            frames.push({
+                offset,
+                transform: `translateY(${currentPx.toFixed(2)}px)`,
+                opacity: 1
+            });
+        }
+        return frames;
+    }
+
+    function setActivePageClass(nextState) {
+        Object.keys(pages).forEach((k) => {
+            const page = pages[k];
+            const idx = Number(k);
+            page.classList.remove("is-animating");
+            page.classList.toggle("is-active", idx === nextState);
+            if (idx === nextState) page.scrollTop = 0;
+        });
+    }
+
+    function goToState(targetState) {
+        targetState = Math.max(0, Math.min(MAX_STATE, targetState));
+        if (locked || targetState === currentState) return;
+
+        const prevState = currentState;
+        const goingDown = targetState > prevState;
+
+        if (reduceMotion) {
+            currentState = targetState;
+            stage.setAttribute("data-state", String(currentState));
+            setActivePageClass(currentState);
+            updateStateButtons();
+            return;
+        }
+
+        locked = true;
+        currentState = targetState;
+        updateStateButtons();
+        commitAndClearAnims();
+
+        const vh = window.innerHeight;
+        const involvesHero = prevState === 0 || targetState === 0;
+        const duration = involvesHero ? 1600 : 1050;
+
+        // Animate outgoing page
+        if (prevState === 0) {
+            playHeroExit();
+            if (targetState === 1) {
+                runCamera(true, 450, 1450);
+            }
+        } else if (pages[prevState]) {
+            const outEl = pages[prevState];
+            outEl.classList.remove("is-active");
+            outEl.classList.add("is-animating");
+            const outTo = goingDown ? -vh : vh;
+            trackAnim(outEl.animate(buildSlideKeyframes(0, outTo), {
+                duration,
+                delay: 0,
+                easing: "linear",
+                fill: "both"
+            }));
+        }
+
+        // Animate incoming page
+        stage.setAttribute("data-state", String(targetState));
+        if (targetState === 0) {
+            if (prevState === 1) {
+                runCamera(false, 150, 1450);
+            }
+            playHeroEntrance(550, false);
+        } else if (pages[targetState]) {
+            const inEl = pages[targetState];
+            inEl.scrollTop = 0;
+            inEl.classList.add("is-animating");
+            const inFrom = goingDown ? vh : -vh;
+            const inDelay = prevState === 0 ? 180 : 60;
+            trackAnim(inEl.animate(buildSlideKeyframes(inFrom, 0), {
+                duration,
+                delay: inDelay,
+                easing: "linear",
+                fill: "both"
+            }));
+        }
+
+        const totalWait = involvesHero ? 1850 : 1120;
+        setTimeout(() => {
+            commitAndClearAnims();
+            setActivePageClass(currentState);
+            locked = false;
+        }, totalWait);
+    }
+
+    // Input handlers
+    window.addEventListener("wheel", (e) => {
+        const activePage = pages[currentState];
+        if (activePage && activePage.scrollHeight > activePage.clientHeight + 2) {
+            if (e.deltaY > 0 && activePage.scrollTop + activePage.clientHeight < activePage.scrollHeight - 2) {
+                return;
+            }
+            if (e.deltaY < 0 && activePage.scrollTop > 2) {
+                return;
+            }
+        }
+        e.preventDefault();
+        if (drawer.classList.contains("open")) return;
+        if (Math.abs(e.deltaY) <= 4) return;
+        if (e.deltaY > 0) goToState(currentState + 1);
+        else goToState(currentState - 1);
+    }, { passive: false });
+
+    window.addEventListener("touchstart", (e) => {
+        if (e.touches && e.touches.length) {
+            touchStartY = e.touches[0].clientY;
+        }
+    }, { passive: true });
+
+    window.addEventListener("touchmove", (e) => {
+        const activePage = pages[currentState];
+        if (activePage && activePage.scrollHeight > activePage.clientHeight + 2) {
+            return;
+        }
+        e.preventDefault();
+        if (drawer.classList.contains("open") || touchStartY === null || !e.touches.length) return;
+        const delta = touchStartY - e.touches[0].clientY;
+        if (Math.abs(delta) > 30) {
+            touchStartY = null;
+            if (delta > 0) goToState(currentState + 1);
+            else goToState(currentState - 1);
+        }
+    }, { passive: false });
+
+    window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && drawer.classList.contains("open")) {
+            toggleDrawer(false);
+            return;
+        }
+        if (["ArrowDown", "PageDown", " "].includes(e.key)) {
+            e.preventDefault();
+            goToState(currentState + 1);
+        } else if (["ArrowUp", "PageUp"].includes(e.key)) {
+            e.preventDefault();
+            goToState(currentState - 1);
+        }
+    });
+
+    stateButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-state-btn"));
+            goToState(idx);
+        });
+    });
+
+    if (backToHeroBtn) {
+        backToHeroBtn.addEventListener("click", () => goToState(0));
+    }
+
+    // Boot sequence
+    function startIntro() {
+        if (!stage.classList.contains("pre")) return;
+        stage.classList.remove("pre");
+        if (reduceMotion) {
+            stage.classList.add("rm");
+            locked = false;
+            return;
+        }
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                playHeroEntrance(0, true);
+                setTimeout(() => {
+                    locked = false;
+                }, 1450);
+            });
+        });
+    }
+
+    const fontsReady = document.fonts ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+    const failsafe = setTimeout(startIntro, 2500);
+    fontsReady.then(() => {
+        clearTimeout(failsafe);
+        startIntro();
+    });
+})();
+</script>
+</body>
+</html>
