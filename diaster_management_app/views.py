@@ -1408,18 +1408,24 @@ def login_view(request):
         return redirect("disaster_management:dashboard_home")
 
     if request.method == "POST":
-        email = request.POST.get("email", "").strip()
+        identifier = (
+            request.POST.get("identifier")
+            or request.POST.get("email")
+            or request.POST.get("username")
+            or ""
+        ).strip()
         password = request.POST.get("password", "")
         remember_me = request.POST.get("remember_me") == "on"
-        if not email or not password:
-            messages.warning(request, "Email and password are required.")
-            return render(request, "auth/login.html", status=400)
+        context = {"identifier": identifier}
+        if not identifier or not password:
+            messages.warning(request, "Email or username and password are required.")
+            return render(request, "auth/login.html", context, status=400)
 
-        user = authenticate(request, email=email, password=password)
+        user = authenticate(request, username=identifier, email=identifier, password=password)
         if user is not None:
             if hasattr(user, "profile") and user.profile.is_blocked:
                 messages.error(request, "Your account is blocked by admin review.")
-                return render(request, "auth/login.html", status=403)
+                return render(request, "auth/login.html", context, status=403)
             login(request, user)
             if remember_me:
                 # Keep the session for 30 days when user opts in.
@@ -1430,19 +1436,23 @@ def login_view(request):
             messages.success(request, "Login successful.")
             return redirect("disaster_management:dashboard_home")
 
-        db_user = get_user_model().objects.filter(email__iexact=email).first()
+        user_model = get_user_model()
+        if "@" in identifier:
+            db_user = user_model.objects.filter(email__iexact=identifier).order_by("id").first()
+        else:
+            db_user = user_model.objects.filter(username__iexact=identifier).order_by("id").first()
         if db_user and db_user.check_password(password):
             if hasattr(db_user, "profile") and db_user.profile.is_blocked:
                 messages.error(request, "Your account is blocked by admin review.")
-                return render(request, "auth/login.html", status=403)
+                return render(request, "auth/login.html", context, status=403)
             if not db_user.is_active:
                 messages.warning(request, "Your responder account is waiting for admin approval.")
-                return render(request, "auth/login.html", status=403)
+                return render(request, "auth/login.html", context, status=403)
 
-        messages.error(request, "Email or password is not correct.")
-        return render(request, "auth/login.html", status=401)
+        messages.error(request, "Email/username or password is not correct.")
+        return render(request, "auth/login.html", context, status=401)
 
-    return render(request, "auth/login.html")
+    return render(request, "auth/login.html", {"identifier": ""})
 
 
 def register_view(request):

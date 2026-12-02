@@ -240,10 +240,10 @@ function captureResponderLocation() {
 
 (function () {
     const modalEl = document.getElementById("passwordModal");
-    if (!modalEl) {
+    if (!modalEl || !window.bootstrap || !window.bootstrap.Modal) {
         return;
     }
-    const passwordModal = new bootstrap.Modal(modalEl);
+    const passwordModal = new window.bootstrap.Modal(modalEl);
     const shouldOpenPasswordModal = {{ open_password_modal|yesno:"true,false" }};
     if (shouldOpenPasswordModal) {
         passwordModal.show();
