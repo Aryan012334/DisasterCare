@@ -2536,3 +2536,24 @@ class DualLoginMechanismTests(TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertContains(response, "Email/username or password is not correct.", status_code=401)
         self.assertContains(response, 'value="field_hero"', status_code=401)
+
+    def test_approved_responder_login_loads_dashboard_without_blocking_spinner(self):
+        user_model = get_user_model()
+        responder = user_model.objects.create_user(
+            username="approved_resp_dash",
+            email="approved_resp_dash@example.com",
+            password="StrongPass123!a",
+            is_active=True,
+        )
+        responder.profile.role = UserProfile.Role.RESPONDER
+        responder.profile.verification_status = UserProfile.VerificationStatus.APPROVED
+        responder.profile.save(update_fields=["role", "verification_status", "updated_at"])
+
+        response = self.client.post(
+            reverse("disaster_management:login"),
+            data={"identifier": "approved_resp_dash", "password": "StrongPass123!a"},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Responder Mission Board")
+        self.assertNotContains(response, 'id="spinner" class="show')

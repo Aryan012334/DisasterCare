@@ -1,15 +1,26 @@
-(function ($) {
+(function () {
     "use strict";
 
-    // Spinner
-    var spinner = function () {
-        setTimeout(function () {
-            if ($('#spinner').length > 0) {
-                $('#spinner').removeClass('show');
-            }
-        }, 1);
-    };
-    spinner();
+    // Always hide spinner without depending on external jQuery CDN.
+    var spinnerEl = document.getElementById("spinner");
+    if (spinnerEl) {
+        spinnerEl.classList.remove("show");
+    }
+
+    if (typeof window.jQuery === "undefined") {
+        return;
+    }
+
+    (function ($) {
+        // Spinner
+        var spinner = function () {
+            setTimeout(function () {
+                if ($('#spinner').length > 0) {
+                    $('#spinner').removeClass('show');
+                }
+            }, 1);
+        };
+        spinner();
     
     
     // Back to top button
@@ -215,5 +226,6 @@
     }
 
     
-})(jQuery);
+    })(window.jQuery);
+})();
 

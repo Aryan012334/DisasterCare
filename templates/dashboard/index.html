@@ -423,7 +423,7 @@
     const shouldOpenPopup = {{ show_responder_checkin_popup|yesno:"true,false" }};
     const updateUrl = "{% url 'disaster_management:disaster_management_api:set_responder_availability' %}";
     const csrfToken = (document.querySelector("input[name='csrfmiddlewaretoken']") || {}).value || "";
-    const modal = new bootstrap.Modal(modalEl);
+    const modal = (window.bootstrap && window.bootstrap.Modal) ? new window.bootstrap.Modal(modalEl) : null;
 
     function setStatus(text, tone) {
         if (!statusEl) {
@@ -495,7 +495,7 @@
         }
     });
 
-    if (shouldOpenPopup) {
+    if (shouldOpenPopup && modal) {
         modal.show();
     }
 })();
